@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The settings of the animation: the ids past the client's 505 (animate/RetailAnimIds.hpp) and the pool of threads of
-// the AnimateMT phase (animate/AnimateThreads.hpp).
+// The settings of the animation: the ids past the client's 505 (animate/RetailAnimIds.hpp), the pool of threads of
+// the AnimateMT phase (animate/AnimateThreads.hpp) and the props of a unit's emote (animate/EmoteProps.hpp).
 
 #pragma once
 
@@ -18,4 +18,29 @@ struct WXL_SETTINGS("ModernM2") ModernM2AnimateSettings
     /// place of the client's one M2 worker (M2UseThreads on). -1 picks the physical cores less two, at most 8; 0 keeps
     /// the client's own worker. Needs Enabled. Read at start; the log's "animation pool" lines say what is in.
     WXL_SETTING(range(-1, 31), step = 1) int AnimateThreads = -1;
+    /// A unit in an emote whose retail Emotes row names a SpellVisualKitID (483 STATE_READ: the scroll, 887
+    /// STATE_WAHAMMERLOOP: the hammer and the nail) holds that kit's props: the kit is played on it when it enters the
+    /// state (UNIT_NPC_EMOTESTATE) and taken off when the state changes or ends, when the unit dies, fights or leaves the
+    /// view; a one-shot emote's (SMSG_EMOTE) for the time of its animation. The kit rows come from wxl-db2
+    /// (RetailLoneKits). The log's "emote props" lines tell each (emote, kit) the first time, and a summary each minute.
+    /// Needs Enabled. Off: no prop. Followed live.
+    WXL_SETTING() bool EmoteProps = true;
+    /// With EmoteProps: an emote whose row shows no kit (retail gives that prop by an aura) takes the one the role table
+    /// names, emote by emote (animate/EmoteProps.hpp kRoleKits: a hammer for 173 work, a mining pick for 233, a foaming
+    /// mug for 418 and the drunks, a fishing rod for 379, a scrubbing brush for 722, a tray for 1058, a deed scroll
+    /// held out for 1071, a shovel for 1024, the hammer and nail for 728, retail's 8.0 Boralus kits for the crate
+    /// 900, the barrel 908 and 909, the sack 731 and the wheelbarrow 981). Never another emote's kit by a shared
+    /// animation. The log gives each choice. Off: only the kits the rows name. Followed live.
+    WXL_SETTING() bool EmotePropsFill = true;
+    /// With EmoteProps: a prop kit's own animation (as wxl-db2 carried it: its AnimKit's first segment, past 505 its
+    /// fallback) plays over the emote's, as an aura's state kit drives a unit's animation in the client. Off: the kit is
+    /// played without its animation and the emote's own plays (the role table's kits come from spells whose animation
+    /// is not the emote's: 16419 sits the drunks on a high chair, 84023 kneels the scrubbers, 46964 makes the fisher
+    /// jump). The log names each kit whose animation is set aside. Followed live.
+    WXL_SETTING() bool EmotePropsKitAnims = false;
+    /// With EmotePropsFill: a role table's kit is not played on a unit that holds an item (UNIT_VIRTUAL_ITEM_SLOT_ID,
+    /// the server's creature_equip_template) in a hand the kit attaches to (1 or 22 the main hand, 2 or 21 the off
+    /// hand): the unit's own tool stays alone (the woodcutter's hatchet, the forge hand's hammer, the angler's pole).
+    /// Off: both. The log names each unit's kit left out. Followed live.
+    WXL_SETTING() bool EmotePropsFreeHands = true;
 };

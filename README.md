@@ -34,5 +34,11 @@ The settings are in the `ModernM2` section of `wxl-modern-m2.ini`. Among them:
   the client's projected-texture pass. With 2, a decal of three textures is drawn with the extension's programs, its
   third texture the mask of its shape (`src/render/DecalMasks.hpp`); without those programs it draws with the client's
   pass and loses its mask.
+- `EmoteProps` (default on, followed live): a unit in a state emote holds the props retail gives that emote (a crate,
+  a sack, a mug, a scroll, a scythe...): the SpellVisualKit its retail `Emotes.db2` row names, else the one the role
+  table of `src/animate/EmoteProps.hpp` names (`EmotePropsFill`), played on the unit and taken off when the state
+  ends. `EmotePropsKitAnims` (default off) lets the kit's animation play over the emote's; `EmotePropsFreeHands`
+  (default on) leaves a hand that holds the unit's own item to that item. The kit rows come from wxl-db2
+  (`RetailLoneKits`).
 
 Documentation: `extensions/wxl-modern-m2/` in the WarcraftXL documentation.
