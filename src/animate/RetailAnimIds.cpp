@@ -4,6 +4,7 @@
 #include "animate/RetailAnimIds.hpp"
 
 #include "animate/AnimateSettings.hpp"
+#include "animate/EmoteProps.hpp"
 
 #include "client/Types.hpp"
 
@@ -223,10 +224,18 @@ namespace wxl_modern_m2::animate
                                    Guid(unit), refused ? "the model has it, the client's tests refused it (same animation, channel, cast or combat)"
                                                        : "played (the model has it)");
                 if (!refused)
+                {
                     reinterpret_cast<off::CGUnit_C::PlayBaseAnimationFn>(off::CGUnit_C::PlayBaseAnimation)(unit, nullptr, id, 4);
+                    props::OneShot(unit, emote, anim); // its kit's props for the animation's time (animate/EmoteProps.hpp)
+                }
                 return;
             }
             g_emote(unit, edx, emote);
+            // A one-shot the client played (its torso now plays the emote's animation) holds its kit's props.
+            if (unit && EmoteAnim(emote, anim) && anim >= 0 &&
+                reinterpret_cast<off::CGUnit_C::GetCurrentTorsoAnimIdFn>(off::CGUnit_C::GetCurrentTorsoAnimId)(unit, nullptr) ==
+                    static_cast<uint32_t>(anim))
+                props::OneShot(unit, emote, anim);
         }
 
         void Write(const char* when)
@@ -270,11 +279,15 @@ namespace wxl_modern_m2::animate
         wxl::Log::Info("retail animation ids: a unit's animation past 505 (state emotes, one-shot emotes, every base sequence's end) {}",
                        enabled ? "kept when its model has the sequence, on the ground tier (RetailAnimationIds)"
                                : "played as the client plays it: its tier's default, Stand (RetailAnimationIds off)");
+        // A unit in an emote of a kit holds its props (animate/EmoteProps.hpp), followed live; its one-shots come
+        // through the PlayEmoteAnimation hook above.
+        props::Configure(settings);
         return resolve && emote;
     }
 
     void Configure(const ModernM2AnimateSettings& settings)
     {
+        props::Configure(settings);
         const bool enabled = settings.RetailAnimationIds;
         if (g_enabled.exchange(enabled) == enabled)
             return;

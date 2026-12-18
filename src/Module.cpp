@@ -3,6 +3,7 @@
 
 #include "animate/AnimateSettings.settings.hpp"
 #include "animate/AnimateThreads.hpp"
+#include "animate/EmoteProps.hpp"
 #include "animate/RetailAnimIds.hpp"
 #include "character/CharacterSettings.settings.hpp"
 #include "character/Install.hpp"
@@ -140,12 +141,13 @@ class ModernM2 : public Extension
     }
 
     // Once a frame, between the client's own work: the models a changed look has made again (wxl.character-look), the
-    // wind's walk and its state.
+    // wind's walk and its state, the props of the units' emotes.
     void OnUpdate(float dt, uint32_t) override
     {
         wxl_modern_m2::character::looks::Frame();
         wxl_modern_m2::wind::Frame(dt);
         wxl_modern_m2::animate::Frame();
+        wxl_modern_m2::animate::props::Frame();
     }
 
     void OnWorldRender(void* device) override
@@ -163,12 +165,17 @@ class ModernM2 : public Extension
     }
     // The ground conform's target and its depth (default pool) before a Reset; the client's own release goes first.
     void OnDeviceLost(void*, void*) override { wxl_modern_m2::render::groundconform::DeviceLost(); }
-    void OnWorldEnter(MapId) override { wxl_modern_m2::character::looks::WorldEntered(); }
+    void OnWorldEnter(MapId) override
+    {
+        wxl_modern_m2::character::looks::WorldEntered();
+        wxl_modern_m2::animate::props::WorldEntered();
+    }
     void OnWorldLeave(MapId) override
     {
         wxl_modern_m2::occlusion::Summary();
         wxl_modern_m2::lod::fadesource::Summary();
         wxl_modern_m2::animate::Summary("world leave");
+        wxl_modern_m2::animate::props::WorldLeft();
         wxl_modern_m2::character::looks::WorldLeft();
     }
 };
