@@ -42,42 +42,12 @@ namespace wxl_modern_m2::render::texturematrices
         bool g_layersOn = true, g_layersTold = false;
         uint64_t g_since = 0, g_batches = 0, g_layers = 0, g_added = 0, g_missing = 0, g_ownTransform = 0, g_unbound = 0;
 
-        /// The third texture of a batch, as SetupTextures finds each of its textures (Wow.exe 0x0081F450): the batch's
-        /// combo (M2Batch +0x10) plus 2 into the model's texture combos, a texture of the model's (CM2Model +0xA4) when the
-        /// index is one of its file's textures; given the wrap of that texture's flags (bit 0 u, bit 1 v). Null for none,
-        /// and for a runtime texture (its file's type not 0) that nothing gave the model: the model still holds its shared
-        /// model's own (CM2Model::InitializeLoaded takes a reference to CM2Shared +0x174's, TextureAddRef 0x0047BF70 hands
-        /// the same pointer back), which for a runtime texture is a solid white (CM2Shared::Initialize: TextureCreateSolid
-        /// 0xFFFFFFFF). Added whole, it whitened every piece whose type 3 no one bound (the collections, a belt's
-        /// buckle: since bound from their display). `unbound` is set for that case.
+        /// The third texture of a batch (LayerTexture).
         void* ThirdTexture(uint8_t* self, const M2Batch& batch, bool& unbound)
         {
-            unbound = false;
             const auto* data = *reinterpret_cast<const M2Data* const*>(self + kRenderData);
             const auto* model = *reinterpret_cast<const CM2Model* const*>(self + kRenderModel);
-            if (!data || !model || !model->m_textures)
-                return nullptr;
-            const uint32_t combo = batch.m_textureComboIndex + 2u;
-            if (combo >= data->m_textureCombos.m_count)
-                return nullptr;
-            const uint16_t index = reinterpret_cast<const uint16_t*>(static_cast<uintptr_t>(data->m_textureCombos.m_offset))[combo];
-            if (index >= data->m_textures.m_count)
-                return nullptr;
-            void* texture = model->m_textures[index];
-            if (!texture)
-                return nullptr;
-            const auto* textures = reinterpret_cast<const client::M2Texture*>(static_cast<uintptr_t>(data->m_textures.m_offset));
-            const client::CM2Shared* shared = model->m_shared;
-            if (textures[index].m_type != 0 && shared && shared->m_textures && texture == shared->m_textures[index]) {
-                unbound = true;
-                return nullptr;
-            }
-            void* gx = reinterpret_cast<void*(__cdecl*)(void*, int, int)>(off::TextureGetGxTex)(texture, 1, 0);
-            if (gx) {
-                const uint32_t flags = textures[index].m_flags;
-                reinterpret_cast<void(__cdecl*)(void*, uint32_t, uint32_t)>(off::GxTexSetWrap)(gx, flags & 1, (flags >> 1) & 1);
-            }
-            return gx;
+            return LayerTexture(data, model, batch, 2, unbound);
         }
 
         /// Whether the third texture's own transform (its transform combo, M2Batch +0x16, plus 2) is a transform of the
@@ -146,6 +116,42 @@ namespace wxl_modern_m2::render::texturematrices
             g_layers += batch->m_textureCount - kMatrices;
             Tell();
         }
+    }
+
+    /// As SetupTextures finds each texture of a batch (Wow.exe 0x0081F450): the batch's combo (M2Batch +0x10) plus the
+    /// layer into the model's texture combos, a texture of the model's (CM2Model +0xA4) when the index is one of its
+    /// file's textures; given the wrap of that texture's flags (bit 0 u, bit 1 v). Null for none, and for a runtime texture
+    /// (its file's type not 0) that nothing gave the model: the model still holds its shared model's own
+    /// (CM2Model::InitializeLoaded takes a reference to CM2Shared +0x174's, TextureAddRef 0x0047BF70 hands the same pointer
+    /// back), which for a runtime texture is a solid white (CM2Shared::Initialize: TextureCreateSolid 0xFFFFFFFF). Added
+    /// whole, it whitened every piece whose type 3 no one bound (the collections, a belt's buckle: since bound from their
+    /// display). `unbound` is set for that case.
+    void* LayerTexture(const M2Data* data, const CM2Model* model, const M2Batch& batch, uint32_t layer, bool& unbound)
+    {
+        unbound = false;
+        if (!data || !model || !model->m_textures)
+            return nullptr;
+        const uint32_t combo = batch.m_textureComboIndex + layer;
+        if (combo >= data->m_textureCombos.m_count)
+            return nullptr;
+        const uint16_t index = reinterpret_cast<const uint16_t*>(static_cast<uintptr_t>(data->m_textureCombos.m_offset))[combo];
+        if (index >= data->m_textures.m_count)
+            return nullptr;
+        void* texture = model->m_textures[index];
+        if (!texture)
+            return nullptr;
+        const auto* textures = reinterpret_cast<const client::M2Texture*>(static_cast<uintptr_t>(data->m_textures.m_offset));
+        const client::CM2Shared* shared = model->m_shared;
+        if (textures[index].m_type != 0 && shared && shared->m_textures && texture == shared->m_textures[index]) {
+            unbound = true;
+            return nullptr;
+        }
+        void* gx = reinterpret_cast<void*(__cdecl*)(void*, int, int)>(off::TextureGetGxTex)(texture, 1, 0);
+        if (gx) {
+            const uint32_t flags = textures[index].m_flags;
+            reinterpret_cast<void(__cdecl*)(void*, uint32_t, uint32_t)>(off::GxTexSetWrap)(gx, flags & 1, (flags >> 1) & 1);
+        }
+        return gx;
     }
 
     bool Install()

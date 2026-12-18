@@ -14,6 +14,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <utility>
+#include <vector>
 
 namespace rd = wxl_modern_m2::character::items::retail_display;
 namespace field = ::wxl::offsets::ItemDisplayInfoRec::fields;
@@ -85,8 +86,67 @@ namespace
         // A ring's row (18397, named by item 862): its own, should a later export add that id.
         CHECK(rd::Judge(icon.bytes, true, true, true) == V::NamedByItem && !rd::Retail(V::NamedByItem));
         CHECK(!rd::Retail(V::NoRetail));
-        for (V v : {V::NoRetail, V::Absent, V::IconOnly, V::Drawn, V::NamedByItem, V::IconOnlyOff})
+        for (V v : {V::NoRetail, V::Absent, V::IconOnly, V::Drawn, V::NamedByItem, V::IconOnlyOff, V::Preferred, V::Kept, V::RetailEmpty})
             CHECK(std::strcmp(rd::Name(v), "?") != 0);
+    }
+
+    // RetailItemsPreferRetail. The rows: 65267 (Makogg's shoulders: lshoulder_plate_pvpwarrior_b_04.mdx, the retail
+    // row of that id ModelResourcesID 952), 17700 (Mail_C_04Black_Pant_LU, the retail row's sections 5 and 6), 3153
+    // (cloth_r_02_glove_al, the retail row another texture: in the keep list), 242 (generic_dwma_01_boot_fo, the
+    // retail row of nothing: an icon).
+    void Prefer()
+    {
+        using V = rd::Verdict;
+        Row shoulders, pants, gloves, boots, icon;
+        shoulders.Set(field::m_modelName_0, "lshoulder_plate_pvpwarrior_b_04.mdx").Set(field::m_modelName_1, "rshoulder_plate_pvpwarrior_b_04.mdx");
+        pants.Set(field::m_texture + 20, "Mail_C_04Black_Pant_LU").Set(field::m_texture + 24, "Mail_C_04Black_Pant_LL");
+        gloves.Set(field::m_texture + 4, "cloth_r_02_glove_al");
+        boots.Set(field::m_texture + 28, "generic_dwma_01_boot_fo");
+        icon.Set(field::m_inventoryIcon_0, "inv_chest_leather_07");
+        const rd::Prefer off, on{true, true, false}, kept{true, true, true}, empty{true, false, false}, emptyKept{true, false, true};
+
+        // Off (the default, as before the setting): a row that draws keeps its own, whatever the retail row.
+        for (const Row* r : {&shoulders, &pants, &gloves, &boots})
+            for (bool named : {false, true})
+            {
+                CHECK(rd::Judge(r->bytes, named, true, true) == V::Drawn);
+                CHECK(rd::Judge(r->bytes, named, true, true, off) == V::Drawn);
+                CHECK(rd::Judge(r->bytes, named, true, false, off) == V::Drawn);
+            }
+        // On: the retail row when it draws, named by an item or not, RetailItemsIconOnlyRows or not.
+        for (bool named : {false, true})
+            for (bool iconRows : {false, true})
+            {
+                CHECK(rd::Judge(shoulders.bytes, named, true, iconRows, on) == V::Preferred);
+                CHECK(rd::Judge(pants.bytes, named, true, iconRows, on) == V::Preferred);
+            }
+        CHECK(rd::Retail(V::Preferred));
+        // The keep list: its own.
+        CHECK(rd::Judge(gloves.bytes, false, true, true, kept) == V::Kept && !rd::Retail(V::Kept));
+        // A retail row that draws nothing (242's, an icon or geosets alone): its own, kept or not.
+        CHECK(rd::Judge(boots.bytes, false, true, true, empty) == V::RetailEmpty && !rd::Retail(V::RetailEmpty));
+        CHECK(rd::Judge(boots.bytes, false, true, true, emptyKept) == V::RetailEmpty);
+        // No retail row of that id: the client's, the setting or not.
+        CHECK(rd::Judge(shoulders.bytes, false, false, true, on) == V::NoRetail);
+        // The other verdicts do not move with it: no 3.3.5 row, a row of nothing (the icon rows), named or not, off or not.
+        for (const rd::Prefer* p : {&off, &on, &kept, &empty})
+        {
+            CHECK(rd::Judge(nullptr, false, true, true, *p) == V::Absent);
+            CHECK(rd::Judge(icon.bytes, false, true, true, *p) == V::IconOnly);
+            CHECK(rd::Judge(icon.bytes, false, true, false, *p) == V::IconOnlyOff);
+            CHECK(rd::Judge(icon.bytes, true, true, true, *p) == V::NamedByItem);
+        }
+    }
+
+    // RetailItemsPreferRetailKeep's text.
+    void Ids()
+    {
+        CHECK(rd::ParseIds("").empty() && rd::ParseIds(nullptr).empty() && rd::ParseIds(" , ;").empty());
+        const std::vector<uint32_t> a = rd::ParseIds("53807, 242 302\t3153,242,,0");
+        CHECK(a.size() == 4 && a[0] == 242 && a[1] == 302 && a[2] == 3153 && a[3] == 53807);
+        // A number past 32 bits is left out, the next one read.
+        const std::vector<uint32_t> b = rd::ParseIds("99999999999 4294967295 7");
+        CHECK(b.size() == 2 && b[0] == 7 && b[1] == 4294967295u);
     }
 
     uint32_t At(const uint8_t* r, uint32_t at)
@@ -164,6 +224,8 @@ namespace
 int main()
 {
     Rule();
+    Prefer();
+    Ids();
     Effects();
     ItemEffects();
     if (g_failures)

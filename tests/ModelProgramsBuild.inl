@@ -31,16 +31,17 @@ namespace
                 ++(family.vertex ? vertex : pixel);
         }
         Check(names.size() == count, "every family has its own name");
-        Check(vertex == 6 && pixel == 72 && passes == 2 && tests == 28 && programs == 540 + 1152 + 2 && testPrograms == 448,
-              "6 vertex and 72 pixel families of the client's permutations (540 and 1152 programs), the ground conform pass's 2, "
+        Check(vertex == 6 && pixel == 75 && passes == 2 && tests == 28 && programs == 540 + 1200 + 2 && testPrograms == 448,
+              "6 vertex and 75 pixel families of the client's permutations (540 and 1200 programs), the ground conform pass's 2, "
               "the tests' 28 copies of the client's combiners (448)");
 
-        // The names the extension asks for: the edge fade's and the particles' (render/Programs.cpp), a cross-fade program
+        // The names the extension asks for: the edge fade's, the particles' and the decal masks' (render/Programs.cpp), a cross-fade program
         // for each combiner (lod/Effects.cpp), the depth fade's for each combiner and coordinate sets (DepthFadeRule.hpp).
         bool asked = true;
         for (const char* name : {"WxlModelEdgeFade_T1", "WxlModelEdgeFade_T1_T2", "WxlModelEdgeFade_T1_ENV", "WxlModelDiffuse_T1_T1",
                                  "WxlParticleMulti", "WxlRibbonMulti", "WxlParticleMultiPixel", "Combiners_Opaque_Mod2xNA_Alpha_Add",
-                                 "Combiners_Mod_AddAlpha", "Combiners_Opaque_Alpha"})
+                                 "Combiners_Mod_AddAlpha", "Combiners_Opaque_Alpha", "WxlProjectedMask_ModMod",
+                                 "WxlProjectedMask_ModMod_BlendAdd", "WxlProjectedMask_ModAdd"})
             asked = asked && Named(name);
         std::vector<std::string> combiners(std::begin(kCombiners), std::end(kCombiners));
         combiners.insert(combiners.end(), {"Opaque_Mod2xNA_Alpha_Add", "Mod_AddAlpha", "Opaque_Alpha"});

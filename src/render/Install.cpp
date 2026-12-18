@@ -7,6 +7,7 @@
 #include "bind/Newer.hpp"
 #include "render/BlendAdd.hpp"
 #include "render/BlendStates.hpp"
+#include "render/DecalMasks.hpp"
 #include "render/DecalQueryCache.hpp"
 #include "render/DepthFade.hpp"
 #include "render/DepthFadeSettings.hpp"
@@ -21,6 +22,7 @@
 #include "render/RibbonCurve.hpp"
 #include "render/SceneStats.hpp"
 #include "render/TextureMatrices.hpp"
+#include "render/UnseenLights.hpp"
 #include "render/WideIndices.hpp"
 #include "render/particles/Particles.hpp"
 
@@ -123,6 +125,10 @@ namespace wxl_modern_m2::render
         render::decalquery::ConfigureTriangles(true);
         if (!render::decalquery::Install())
             wxl::Log::Warn("models: the projected batches' map object query not followed: every placement walked, as the client does");
+        // A newer model's projected decal of three textures drawn with the mask of its shape (render/DecalMasks.hpp).
+        if (loaded && !render::decalmasks::Install())
+            wxl::Log::Warn("models: CM2SceneRender::DrawBatchProj not followed for the decal masks: a newer projected decal of three "
+                           "textures draws with the client's pass, its mask lost");
         // The blended batches faded where they near the world's depth (render/DepthFade.hpp), any model's.
         render::depthfade::Configure(depthFade.DepthFade, depthFade.DepthFadeScale, depthFade.DepthFadeExponent, diagnostics.DepthFadeTrace.c_str());
         render::depthfade::ConfigureModels(depthFade.DepthFadeModels, depthFade.DepthFadeAttached);
@@ -158,6 +164,9 @@ namespace wxl_modern_m2::render
             wxl::Log::Warn("models: CM2SceneRender::DrawBatchDoodad not observed: the instanced runs' lights not counted");
         wxl::Log::Info("models: instanced runs {}", s.MapLightInstances ? "split by their models' point lights (MapLightInstances)"
                                                                         : "lit by their first model's point lights, as the client draws them");
+        // The doodads with point lights outside the view kept animated near the camera (render/UnseenLights.hpp).
+        if (render::unseenlights::Install())
+            render::unseenlights::Configure(s.UnseenDoodadLights);
     }
 
     void InstallStats(const ModernM2DiagnosticsSettings& diagnostics)
@@ -180,6 +189,7 @@ namespace wxl_modern_m2::render
             render::instancelights::ConfigureRuns(s.InstancedRuns);
             TellRuns();
         }
+        render::unseenlights::Configure(s.UnseenDoodadLights);
         render::latefog::SetTrace(diagnostics.FogTrace);
         render::latefog::SetTraceModels(diagnostics.FogTraceModels.c_str());
         render::particlescratch::Configure(s.ParticleScratch);

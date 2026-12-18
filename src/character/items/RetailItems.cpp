@@ -186,6 +186,10 @@ namespace wxl_modern_m2::character::items
                            (g_config.iconOnlyRows ? ", a display whose row draws nothing and no item names by the retail row of its id "
                                                     "(RetailItemsIconOnlyRows)"
                                                   : "") +
+                           (g_config.preferRetail ? ", a display whose row draws by the retail row of its id when that row draws too, but for " +
+                                                        std::to_string(g_config.preferRetailKeep.size()) +
+                                                        " ids (RetailItemsPreferRetail, RetailItemsPreferRetailKeep)"
+                                                  : std::string()) +
                            (g_config.handRows ? ", a weapon's display of no row the selection and creation screens and the DressUpModels read "
                                                 "before AddHandItem by its tag's row (RetailItemsHandRows)"
                                               : ""),

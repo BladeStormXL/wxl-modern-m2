@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The model programs test's retail effects: the added layer, the view positions, the depth fade, the first set used twice, the added alpha and the opaque alpha.
+// The model programs test's retail effects: the added layer, the view positions, the depth fade, the first set used twice, the added alpha, the opaque alpha and the projected decals' masks.
 
 #pragma once
 
@@ -451,5 +451,104 @@ namespace
         Check(differing == 0 && compared > 500,
               "Combiners_Opaque_Alpha: lerp(t0, t1, t1.a) under the client's Combiners_Opaque light and fog, the same alpha and discard, "
               "in all 16 permutations (" + std::to_string(compared) + " colours compared)");
+    }
+}
+
+namespace
+{
+    /// The projected decals' mask programs (ours, render/DecalMasks.hpp): against the client's Combiners_Mod_Mod and
+    /// Combiners_Mod_Add (the pixel programs of Projected_ModMod and Projected_ModAdd) in all 16 permutations, given the
+    /// same pixel with the second texture (s3) and the mask (s2) white: the client's colour, alpha and discard. A mask of 0:
+    /// alpha 0, the colour kept (ModMod), black before the fog (ModMod_BlendAdd), white before the fog (ModAdd). The mask
+    /// read at the first coordinates, clamped; the second texture at the first coordinates as they are.
+    void ProjectedMasks(const std::string& stock)
+    {
+        struct Mask
+        {
+            const char* ours;
+            const char* stock;
+            int outside; ///< the colour before the fog where the mask is 0: -1 kept, 0 black, 1 white
+        };
+        const Mask kMasks[] = {{"WxlProjectedMask_ModMod", "Combiners_Mod_Mod", -1},
+                               {"WxlProjectedMask_ModMod_BlendAdd", "Combiners_Mod_Mod", 0},
+                               {"WxlProjectedMask_ModAdd", "Combiners_Mod_Add", 1}};
+        for (const Mask& mask : kMasks) {
+            const std::string name = mask.ours;
+            const Container mine = Ours(name);
+            Check(mine.programs.size() == 16 && Named(mask.ours) && Whole(mine, false),
+                  name + ": a family of the extension by that name, 16 whole ps_3_0 programs");
+            if (mine.programs.size() != 16)
+                continue;
+            bool samplers = true;
+            for (const auto& p : mine.programs)
+                samplers = samplers && (p.samplers & 0xF) == 0xF;
+            Check(samplers, name + ": every permutation reads samplers 0 to 3");
+
+            // Where each texture is read: the mask within [0, 1] (clamped), the second texture at the first coordinates.
+            bool clamped = true, firstSet = true;
+            for (uint32_t trial = 0; trial < 40; ++trial) {
+                Machine m(mine.programs[0].code);
+                FeedPixel(m, Random{trial + 71});
+                const Vec at0 = m.v[m.Input(kTexcoord, 0)];
+                m.sample = [&](uint32_t sampler, const Vec& at) {
+                    if (sampler == 2)
+                        clamped = clamped && at[0] >= 0.0f && at[0] <= 1.0f && at[1] >= 0.0f && at[1] <= 1.0f &&
+                                  Near(at[0], std::fmin(std::fmax(at0[0], 0.0f), 1.0f)) && Near(at[1], std::fmin(std::fmax(at0[1], 0.0f), 1.0f));
+                    if (sampler == 3)
+                        firstSet = firstSet && Near(at[0], at0[0]) && Near(at[1], at0[1]);
+                    return Texel(sampler, at);
+                };
+                m.Run();
+            }
+            Check(clamped && firstSet, name + ": the mask read at the first coordinates clamped to [0, 1], the second texture at the first coordinates");
+
+            if (stock.empty())
+                continue;
+            const Container theirs = Read(stock + "/pixel/ps_3_0/" + mask.stock + ".bls");
+            Check(theirs.programs.size() == 16, std::string(mask.stock) + ": the client's 16 permutations read");
+            if (theirs.programs.size() != 16)
+                continue;
+            int differing = 0, shown = 0, outside = 0, outsideWrong = 0;
+            for (uint32_t k = 0; k < 16; ++k)
+                for (uint32_t trial = 0; trial < 24; ++trial) {
+                    Machine a(theirs.programs[k].code), b(mine.programs[k].code), z(mine.programs[k].code);
+                    FeedPixel(a, Random{k * 613u + trial + 5});
+                    FeedPixel(b, Random{k * 613u + trial + 5});
+                    FeedPixel(z, Random{k * 613u + trial + 5});
+                    b.sample = [](uint32_t sampler, const Vec& at) { return sampler == 2 || sampler == 3 ? Vec{1, 1, 1, 1} : Texel(sampler, at); };
+                    z.sample = [](uint32_t sampler, const Vec& at) { return sampler == 2 ? Vec{1, 1, 1, 0} : sampler == 3 ? Vec{1, 1, 1, 1} : Texel(sampler, at); };
+                    if (!a.Run() || !b.Run() || !z.Run()) {
+                        ++differing;
+                        continue;
+                    }
+                    bool ok = a.killed == b.killed;
+                    for (int c = 0; ok && !a.killed && c < 4; ++c)
+                        ok = Near(a.oc[0][c], b.oc[0][c]);
+                    if (!ok && shown++ < 8)
+                        std::printf("  %s permutation %u trial %u: client (%g %g %g %g%s) ours (%g %g %g %g%s)\n", mask.ours, k, trial, a.oc[0][0],
+                                    a.oc[0][1], a.oc[0][2], a.oc[0][3], a.killed ? " killed" : "", b.oc[0][0], b.oc[0][1], b.oc[0][2],
+                                    b.oc[0][3], b.killed ? " killed" : "");
+                    differing += !ok;
+
+                    // The mask at 0: alpha 0 (a pixel the alpha test keeps only at a reference of 0), the colour as the rule says.
+                    if (z.killed)
+                        continue;
+                    ++outside;
+                    const float fog = z.v[z.Input(kFog, 0)][0];
+                    bool zero = Near(z.oc[0][3], 0.0f);
+                    for (int c = 0; zero && c < 3; ++c) {
+                        const float F = z.c[2][c];
+                        if (mask.outside < 0)
+                            zero = b.killed || Near(z.oc[0][c], b.oc[0][c]);
+                        else
+                            zero = Near(z.oc[0][c], fog * (static_cast<float>(mask.outside) - F) + F);
+                    }
+                    outsideWrong += !zero;
+                }
+            Check(differing == 0, name + ": the client's " + mask.stock + " colour, alpha and discard in all 16 permutations, its second texture and mask white");
+            Check(outsideWrong == 0 && outside > 100,
+                  name + ": outside the mask alpha 0 and the colour " + (mask.outside < 0 ? "kept" : mask.outside ? "white" : "black") +
+                      " before the fog (" + std::to_string(outside) + " pixels)");
+        }
     }
 }

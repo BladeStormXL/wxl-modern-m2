@@ -18,11 +18,12 @@ namespace wxl_modern_m2::programs
         }
 
         /// A pixel family of ModelPixel.hlsl: the textures it reads follow from its combiner (one for the client's first six,
-        /// three for the added layer, two for the others).
+        /// three for the added layer and the decals' masks, two for the others).
         constexpr Family Pixel(const char* name, Use use, C combiner, bool fade, uint8_t viewAt)
         {
             const auto id = static_cast<uint8_t>(combiner);
-            const uint8_t textures = combiner == C::OpaqueMod2xNAAlphaAdd ? 3 : id > static_cast<uint8_t>(C::Fade) ? 2 : 1;
+            const bool three = combiner == C::OpaqueMod2xNAAlphaAdd || id >= static_cast<uint8_t>(C::ProjectedMaskMod);
+            const uint8_t textures = three ? 3 : id > static_cast<uint8_t>(C::Fade) ? 2 : 1;
             return {name, false, Source::ModelPixel, use, 0, combiner, textures, fade, viewAt};
         }
 
@@ -51,6 +52,11 @@ namespace wxl_modern_m2::programs
             Pixel("Combiners_Opaque_Mod2xNA_Alpha_Add", Use::Model, C::OpaqueMod2xNAAlphaAdd, false, 0),
             Pixel("Combiners_Mod_AddAlpha", Use::Model, C::ModAddAlpha, false, 0),
             Pixel("Combiners_Opaque_Alpha", Use::Model, C::OpaqueAlpha, false, 0),
+            // A newer model's projected decal of three textures, with the client's projected vertex programs
+            // (render/DecalMasks.hpp): Projected_ModMod's, the same under blend 7, Projected_ModAdd's.
+            Pixel("WxlProjectedMask_ModMod", Use::Model, C::ProjectedMaskMod, false, 0),
+            Pixel("WxlProjectedMask_ModMod_BlendAdd", Use::Model, C::ProjectedMaskModBlendAdd, false, 0),
+            Pixel("WxlProjectedMask_ModAdd", Use::Model, C::ProjectedMaskAdd, false, 0),
             // The level cross-fade's programs.
             Fade("WxlModelFade_Opaque", C::Opaque),
             Fade("WxlModelFade_Mod", C::Mod),

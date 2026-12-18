@@ -32,9 +32,24 @@
 
 #pragma once
 
+#include <cstdint>
+
+namespace wxl_modern_m2::client
+{
+    struct CM2Model;
+    struct M2Batch;
+    struct M2Data;
+}
+
 namespace wxl_modern_m2::render::texturematrices
 {
     bool Install();
     void Configure(bool on);
     void ConfigureLayers(bool on);
+
+    /// A batch's texture `layer` (0 its first) as SetupTextures finds each of its textures, given the wrap of its flags;
+    /// null for none, and for a runtime texture nothing gave the model (`unbound` then set). ThirdLayers' third texture,
+    /// and a projected decal's (render/DecalMasks.hpp).
+    void* LayerTexture(const client::M2Data* data, const client::CM2Model* model, const client::M2Batch& batch, uint32_t layer,
+                       bool& unbound);
 }

@@ -56,9 +56,10 @@ namespace wxl_modern_m2::native::loaded
     /// CM2Shared::m_flags: the MD20 block parsed, the skin loaded.
     inline constexpr uint32_t kSharedReady = 0x3;
 
-    /// The emitter kinds of a particle record (M2Particle::m_emitterType) and the room each takes in the block.
-    inline constexpr uint8_t kPlane = 1, kSphere = 2, kSpline = 3;
-    inline constexpr uint32_t kPlaneSize = 0x244, kSphereSize = 0x248, kSplineSize = 0x40C;
+    /// The emitter kinds of a particle record (M2Particle::m_emitterType) and the room each takes in the block: the
+    /// client's three, and the newer bone emitter (native/BoneParticleEmitter.cpp: a plane emitter, its owner, its index).
+    inline constexpr uint8_t kPlane = 1, kSphere = 2, kSpline = 3, kBone = 4;
+    inline constexpr uint32_t kPlaneSize = 0x244, kSphereSize = 0x248, kSplineSize = 0x40C, kBoneSize = 0x24C;
     inline constexpr uint32_t kRibbonEmitterSize = 0x180;
 
     static_assert(sizeof(client::M2ModelBone) == 0xAC);
@@ -175,15 +176,16 @@ namespace wxl_modern_m2::native::loaded
         inline const auto DetermineIfSimple = reinterpret_cast<void(__fastcall*)(CParticleEmitter2*, void*)>(off::CParticleEmitter2::DetermineIfSimple);
     }
 
-    /// The room a particle record's emitter takes in the block: 0 for a kind past 1..3.
+    /// The room a particle record's emitter takes in the block. A kind neither the client nor retail knows takes a plane
+    /// emitter's (the client gives it none, then writes through the missing emitter).
     inline uint32_t EmitterSize(uint8_t kind)
     {
         switch (kind)
         {
-        case kPlane: return kPlaneSize;
         case kSphere: return kSphereSize;
         case kSpline: return kSplineSize;
-        default: return 0;
+        case kBone: return kBoneSize;
+        default: return kPlaneSize;
         }
     }
 
@@ -203,4 +205,9 @@ namespace wxl_modern_m2::native::loaded
     /// emitters (built from `room`, each the size of its kind, packed in particle order).
     void FillRibbons(client::CM2Model* self, uint8_t* room);
     void FillParticles(client::CM2Model* self, uint8_t* room);
+
+    /// Makes the plane emitter just built at `e` (kBoneSize bytes) the bone emitter of particle record `index` of
+    /// `self`: its virtual table and what follows it. False, the emitter left a plane, when its table is not the plane
+    /// table the first bone emitter was made from (logged once).
+    bool MakeBoneEmitter(client::CM2Model* self, client::CParticleEmitter2* e, uint32_t index);
 }

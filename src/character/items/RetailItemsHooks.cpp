@@ -245,12 +245,20 @@ namespace wxl_modern_m2::character::items
     // dressing, takes this way: a retail item the client does not know (its display the retail one) was
     // never drawn there. So do the dressing room (CGDressUpModelFrame::TryOnWithVisual, 11 calls) and the
     // mirror images. Such a display takes the retail ItemDisplayInfo of its id (TagOfRetailDisplay): one the client has
-    // no row of, or one whose row draws nothing and no item names (the added rows for the generated items).
+    // no row of, or one whose row draws nothing and no item names (the added rows for the generated items); with
+    // RetailItemsPreferRetail, one whose row draws when the retail row of its id draws too. Then, on the glue screens,
+    // a display of Item.dbc's items takes their retail appearance first (TagByDisplay), as the AddItem below would
+    // have given it had the retail row of its id not been taken here.
     void __fastcall CCharacterComponent_AddItemById(uint8_t* self, void* edx, int32_t slot, int32_t display, int32_t visual)
     {
         if (g_config.on && display > 0 && static_cast<uint32_t>(display) < kTagBase)
-            if (const uint32_t tag = TagOfRetailDisplay(static_cast<uint32_t>(display)))
+        {
+            uint32_t tag = g_config.preferRetail && !InWorld() && self && !NpcComponent(self) ? TagByDisplay(static_cast<uint32_t>(display)) : 0;
+            if (!tag)
+                tag = TagOfRetailDisplay(static_cast<uint32_t>(display));
+            if (tag)
                 display = static_cast<int32_t>(tag);
+        }
         g_addItemById(self, edx, slot, display, visual);
     }
 

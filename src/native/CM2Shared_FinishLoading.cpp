@@ -195,10 +195,12 @@ namespace wxl_modern_m2::native
             PutAside(first);
         }
 
-        /// Reads the parents of the last skeleton file while a streamed sequence has no key file named.
+        /// Reads the parents of the last skeleton file while a streamed sequence has no key file named; then a streamed
+        /// sequence still named by none whose tracks hold no key is marked as holding them (bind::HoldKeylessSequences),
+        /// and one that has keys is told: it will not play.
         void NameStreamedSequences(const CM2Shared* self, bind::ModelSide& side)
         {
-            const M2Data& data = *self->m_data;
+            M2Data& data = *self->m_data;
             const std::span<const uint8_t> afid = bind::ChunkOf(side, "AFID");
             uint32_t missing = 0;
             bool named = bind::EveryStreamedSequenceNamed(data, afid, side.skeleton, missing);
@@ -214,6 +216,17 @@ namespace wxl_modern_m2::native
                                    self->m_fileName, parentId, why);
                     break;
                 }
+                named = bind::EveryStreamedSequenceNamed(data, afid, side.skeleton, missing);
+            }
+            if (named)
+                return;
+            // Cameras and particles are parsed at their newer strides (Records; FinishNewer refuses them without it).
+            const uint32_t stride = bind::g_switches.records ? 1u : 0u;
+            if (const uint32_t held = bind::HoldKeylessSequences(data, afid, side.skeleton, stride * format::kCameraStride,
+                                                                 stride * format::kParticleStride))
+            {
+                wxl::Log::Info("models: {}: {} streamed sequences name no key file and hold no key: played from the model",
+                               self->m_fileName, held);
                 named = bind::EveryStreamedSequenceNamed(data, afid, side.skeleton, missing);
             }
             if (named || missing >= data.m_sequences.m_count)

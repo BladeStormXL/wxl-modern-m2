@@ -73,6 +73,9 @@ wxl_add_unit_test(wxl-modern-m2-light-attenuation SOURCES LightAttenuationTest.c
 # Any model's particle pools (render/particles/Budget.hpp), device-free: rounded up with a spare slot, a child's by its
 # parent's under the ceiling, the falloff lifted under one particle.
 wxl_add_unit_test(wxl-modern-m2-particle-budget SOURCES ParticleBudgetTest.cpp INCLUDE "${src}")
+# A bone emitter's particle place (render/particles/BoneGenerator.hpp), client-free: the affine inverse, a joint, a point
+# along a bone, the bones drawn, a point into the emitter's frame and back.
+wxl_add_unit_test(wxl-modern-m2-bone-generator SOURCES BoneGeneratorTest.cpp INCLUDE "${src}")
 
 # Every chunk and header array of every model file of a corpus has a named handler and fits its layout
 # (WXL_CORPUS_DIR, folders separated by ';'; skipped without).
@@ -225,6 +228,11 @@ wxl_add_unit_test(wxl-modern-m2-look-store SOURCES LookStoreTest.cpp "${src}/cha
 # merged sequences, tables, links, lookup, bounds and events, and what is refused.
 wxl_add_unit_test(wxl-modern-m2-skeleton-parent SOURCES SkeletonParentTest.cpp "${src}/bind/SkeletonParent.cpp"
                   "${src}/bind/SkeletonParentTracks.cpp" INCLUDE "${src}" LINK WarcraftXL::sdk)
+
+# A newer model's streamed sequences that no key file names (bind/Skeleton.hpp), device-free, on made-up arrays: which
+# hold keys, and those that hold none marked as held, an alias with its source.
+wxl_add_unit_test(wxl-modern-m2-streamed-sequences SOURCES StreamedSequencesTest.cpp "${src}/bind/Skeleton.cpp" INCLUDE "${src}"
+                  LINK WarcraftXL::sdk)
 
 # A character's skinned model's bones as its character's (by name, nearest pivot, nearest named ancestor) and the
 # matrices copied, device-free, on made-up bones.

@@ -77,6 +77,25 @@ namespace wxl_modern_m2::bind
     bool EveryStreamedSequenceNamed(const client::M2Data& data, std::span<const uint8_t> modelAfid, const Skeleton* skeleton,
                                     uint32_t& firstMissing);
 
+    /// Whether a track of `data` (parsed: its arrays are pointers) holds keys for sequence `index`: a per-sequence
+    /// table (on no global loop) of a bone, attachment, event, colour, texture weight, texture transform, light,
+    /// ribbon, camera (records `cameraStride` apart) or particle (`particleStride` apart) whose entry for that
+    /// sequence counts a key. Cameras or particles of a stride 0 are taken as keyed. No size check of its own: it
+    /// reads the tables the parse (native/M2InitNewer.cpp) already relocated and bounded within the block.
+    bool SequenceHasKeys(const client::M2Data& data, uint32_t index, uint32_t cameraStride, uint32_t particleStride);
+
+    /// Marks as holding their keys (0x20) the streamed sequences (an alias by its source) that no key file names and
+    /// no track keys (SequenceHasKeys; an alias neither at its source's index nor at its own): their key file would
+    /// hold nothing, and the retail files ship none (no AFID entry, no .anim: plate_raiddeathknightulatek_d_01*.m2
+    /// has 82 such sequences of 417, every track empty or on a global loop). The client then sets them as it sets a
+    /// sequence in the model's file (CM2Model::SetBoneSequence, Wow.exe 0x00832AB0) instead of asking for a file no
+    /// pack has, whose failed open drops the request (CM2Shared::LoadLowPrioritySequence 0x0083DA10,
+    /// CM2Model::SetBoneSequenceDeferred 0x00831C30). Their per-sequence entries count no key, so the client's track
+    /// evaluators take the default value (M2AnimateTrack 0x0082B0A0) without reading the entry's keys. Returns how
+    /// many were marked.
+    uint32_t HoldKeylessSequences(client::M2Data& data, std::span<const uint8_t> modelAfid, const Skeleton* skeleton,
+                                  uint32_t cameraStride, uint32_t particleStride);
+
     /// The chunks of a streamed sequence's file: the model's own tracks (AFM2, or the whole file when it is raw, as
     /// the client's), the bones' (AFSB, else the model's) and the attachments' (AFSA, else the model's).
     struct AnimChunks

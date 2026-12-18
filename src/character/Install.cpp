@@ -5,6 +5,7 @@
 
 #include "character/CharacterSettings.hpp"
 #include "character/items/BeltBuckles.hpp"
+#include "character/items/RetailDisplayRule.hpp"
 #include "character/items/RetailItems.hpp"
 #include "character/looks/CharacterGeosets.hpp"
 #include "character/looks/FaceBones.hpp"
@@ -83,7 +84,8 @@ namespace wxl_modern_m2::character
         character::items::Configure({loaded && character::On() && s.RetailItems, s.RetailItemsByDisplay, uint32_t(s.RetailCreationOutfit), s.RetailItemsNpcWeapons, diagnostics.RetailItemsTrace,
                                       true, true, true, true, true, s.RetailItemsIconOnlyRows, s.RetailItemsVisualsFromRetail,
                                       s.RetailCapesOwnSkeleton, s.RetailItemsHandRows,
-                                      uint32_t(s.RetailCapesAnimations), s.RetailItemsOwnTextures, s.RetailItemsAttachedParticleColor});
+                                      uint32_t(s.RetailCapesAnimations), s.RetailItemsOwnTextures, s.RetailItemsAttachedParticleColor,
+                                      s.RetailItemsPreferRetail, character::items::retail_display::ParseIds(s.RetailItemsPreferRetailKeep.c_str())});
         if (loaded && character::On() && s.RetailItems)
             character::items::Install();
         // The service is published whatever the settings: off, it refuses the lists.

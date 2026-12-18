@@ -138,6 +138,11 @@ namespace wxl_modern_m2::programs
         State g_addAlphaState = State::Untried;
         State g_opaqueAlphaState = State::Untried;
         State g_firstSetState = State::Untried;
+        State g_maskState = State::Untried;
+        void* g_maskEffect[3][2] = {};
+
+        /// The decal masks' pixel families, by DecalMask.
+        constexpr const char* kMaskPixels[3] = {"WxlProjectedMask_ModMod", "WxlProjectedMask_ModMod_BlendAdd", "WxlProjectedMask_ModAdd"};
     }
 
     void Adopt(Library&& library)
@@ -270,6 +275,45 @@ namespace wxl_modern_m2::programs
         return effect;
     }
 
+    void* ProjectedMaskEffect(DecalMask mask, bool lit)
+    {
+        if (g_maskState == State::Untried) {
+            bool made = DeviceRunsShaderModel3();
+            for (const char* pixel : kMaskPixels)
+                made = made && MakeNamed(pixel, false);
+            g_maskState = made ? State::Made : State::Refused;
+            if (!made)
+                wxl::Log::Warn("model programs: the device made no projected decal mask programs: a newer projected decal of three textures "
+                               "draws with the client's pass, its mask lost");
+        }
+        const auto which = static_cast<uint32_t>(mask);
+        if (g_maskState != State::Made || which >= 3)
+            return nullptr;
+        void*& effect = g_maskEffect[which][lit ? 1 : 0];
+        if (effect)
+            return effect;
+        using GetFn = void*(__cdecl*)(const char*);
+        using InitFn = void(__fastcall*)(void*, void*, const char*, const char*);
+        using PassFn = void(__fastcall*)(void*, void*, const uint32_t*, const uint32_t*, uint32_t);
+        const char* vertex = lit ? "Diffuse_Proj_Proj" : "Color_Proj_Proj";
+        const char* pixel = kMaskPixels[which];
+        char name[96];
+        std::snprintf(name, sizeof name, "%s%s", vertex, pixel);
+        effect = reinterpret_cast<GetFn>(off::CShaderEffectManager::GetEffect)(name);
+        if (!effect) {
+            effect = reinterpret_cast<GetFn>(off::CShaderEffectManager::CreateEffect)(name);
+            if (!effect)
+                return nullptr;
+            reinterpret_cast<InitFn>(off::CShaderEffect::InitEffect)(effect, nullptr, vertex, pixel);
+            // The fixed-function pass of the client's projected effects (Effects\Model2.wfx): Mod then Mod (Projected_ModMod),
+            // Mod then Add (Projected_ModAdd), colour and alpha alike (EGxTexOp: Mod 0, Add 2).
+            const uint32_t second = mask == DecalMask::Add ? 2u : 0u;
+            const uint32_t ops[2] = {0, second};
+            reinterpret_cast<PassFn>(off::CShaderEffect::InitFixedFuncPass)(effect, nullptr, ops, ops, 2);
+        }
+        return effect;
+    }
+
     const Blob* PassProgram(const char* name)
     {
         const uint32_t index = FamilyOf(name);
@@ -289,5 +333,8 @@ namespace wxl_modern_m2::programs
         g_addAlphaState = State::Untried;
         g_opaqueAlphaState = State::Untried;
         g_firstSetState = State::Untried;
+        g_maskState = State::Untried;
+        for (auto& row : g_maskEffect)
+            row[0] = row[1] = nullptr;
     }
 }

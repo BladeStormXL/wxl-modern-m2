@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The settings of the native model functions: the switch of the whole group, the guards and the skeleton files.
+// The settings of the native model functions: the switch of the whole group, the guards, the projected decals and the
+// skeleton files.
 
 #pragma once
 
@@ -26,6 +27,11 @@ struct WXL_SETTINGS("ModernM2") ModernM2NativeSettings
     /// Chunked models' skin sections with more bones than the device draws at once split at load into parts
     /// that fit, drawn in turn. Off: such models are not loaded.
     WXL_SETTING() bool SplitPalettes = true;
+    /// Newer models' projected decals (a batch of a model of version 274 whose second flags carry 0x2: ground decals,
+    /// pools, caustics, spell marks): 0 not drawn; 1 drawn as their quad, where it lies; 2 projected straight down onto
+    /// the terrain and map objects under them by the client's projected-texture pass (a decal of three textures drawn
+    /// there with our programs, its third texture the mask of its shape). Takes effect at once.
+    WXL_SETTING(range(0, 2), step = 1) int ProjectedDecals = 2;
     /// A skeleton file's parent (SKPD) read with it, as shipped: the sequences the model's own skeleton does not hold
     /// (a mechagnome's holds its Stand, swims and emotes; its walk, run, jump and fights are the gnome's) become the
     /// model's too, played on the parent's keys; their events come from the model's PEDC chunk, their bounds from

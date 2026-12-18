@@ -22,7 +22,8 @@ namespace wxl_modern_m2::render
     void InstallDraws(const ModernM2RenderSettings& settings, const ModernM2DepthFadeSettings& depthFade,
                       const ModernM2DiagnosticsSettings& diagnostics, bool loaded);
 
-    /// The fog trace, the late fog, the screen-door fade of opaque batches and the instanced runs; logs each.
+    /// The fog trace, the late fog, the screen-door fade of opaque batches, the instanced runs and the doodads' lights
+    /// outside the view (UnseenDoodadLights); logs each.
     void InstallRuns(const ModernM2RenderSettings& settings, const ModernM2DiagnosticsSettings& diagnostics);
 
     /// The draw statistics (DrawStats).
