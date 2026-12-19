@@ -37,7 +37,8 @@ The settings are in the `ModernM2` section of `wxl-modern-m2.ini`. Among them:
 - `EmoteProps` (default on, followed live): a unit in a state emote holds the props retail gives that emote (a crate,
   a sack, a mug, a scroll, a scythe...): the SpellVisualKit its retail `Emotes.db2` row names, else the one the role
   table of `src/animate/EmoteProps.hpp` names (`EmotePropsFill`), played on the unit and taken off when the state
-  ends. `EmotePropsKitAnims` (default off) lets the kit's animation play over the emote's; `EmotePropsFreeHands`
+  ends. `EmotePropsKitAnims` (default on) plays the retail loop animation of a kit the emote's own row names over the
+  emote's, when the model has it (a role table's kit never plays its animation); `EmotePropsFreeHands`
   (default on) leaves a hand that holds the unit's own item to that item. The kit rows come from wxl-db2
   (`RetailLoneKits`).
 
