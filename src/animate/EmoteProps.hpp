@@ -6,8 +6,9 @@
 // Kul Tiras hammer on 22 and nail on 21). The client 3.3.5's EmotesRec has no such field: the state plays its animation
 // alone. Here, once a few frames, every unit in view is read: a state (UNIT_NPC_EMOTESTATE, CGUnitData +0x134) whose
 // emote has a kit, on a living unit out of combat with its model loaded, gets that kit played as an aura's state kit
-// (CGObject_C::PlaySpellVisualKit 0x00745230, kit type 2), with its animation set aside (BareKit: an aura's state kit's
-// animation would override the state's, CGUnit_C::ResolveAnimationFallbacks 0x0071E400), under a spell id of its own
+// (CGObject_C::PlaySpellVisualKit 0x00745230, kit type 2), with its animation set aside (KitRowFor: an aura's state
+// kit's animation overrides the state's, CGUnit_C::ApplyAttachmentAnimOverride 0x0071E400) unless the emote's own
+// Emotes row names the kit and its SpellVisualAnim gives a loop the model has (KitLoop), under a spell id of its own
 // that no Spell.dbc row holds (kSpellBase + emote), and taken off by that id (CGObject_C::ClearSpellEffect 0x00743B40,
 // as CGUnit_C::RemoveAuraEffect 0x0071E930 takes an aura's off) when the state changes or ends, the unit dies or
 // fights. A unit that leaves the view takes its effects with it (the client releases an object's effect list with it).
@@ -35,9 +36,17 @@ namespace wxl_modern_m2::animate::props
     /// +0x08 m_animID.
     inline constexpr size_t kKitRecSize = 0x98, kKitStartAnim = 0x04, kKitAnim = 0x08;
 
-    /// A prop kit's animation as it is played: set aside (-1) unless EmotePropsKitAnims, the emote's own animation
-    /// then playing (the kits are chosen for their model, their animation is the spell's they come from).
-    constexpr int32_t BareAnim(int32_t anim, bool kitAnims) { return kitAnims ? anim : -1; }
+    /// The loop animation a prop kit is played with, -1 for none (the emote's own animation then plays). Only a kit the
+    /// emote's own retail Emotes row names (`own`) plays its animation, as retail plays it: its SpellVisualAnim's
+    /// LoopAnimID (retail's id, past 505 kept by RetailAnimIds), with EmotePropsKitAnims, when the unit's model has that
+    /// sequence (else the client would fall back to Stand). A role table's kit never: it is chosen for its model, its
+    /// animation is the spell's it comes from (16419's AnimKit 823 sits the drunks on a high chair, 46964's AnimKit 6635
+    /// makes the fisher jump). An AnimKit (retail's segments) is not played: the client has none, and its first segment
+    /// is often a start (AnimKit 3179 of the reading kit: 518, then 520 the emote's own).
+    constexpr int32_t KitLoop(bool own, bool kitAnims, int32_t loop, bool modelHas)
+    {
+        return own && kitAnims && loop >= 0 && modelHas ? loop : -1;
+    }
 
     /// One row of the role table (EmotePropsFill): the prop kit an emote takes when its own Emotes row shows none.
     struct RoleKit

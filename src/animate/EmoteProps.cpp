@@ -12,7 +12,9 @@
 #include "wxl/Log.hpp"
 #include "wxl/Service.hpp"
 #include "wxl/db2/Emotes.h"
+#include "wxl/db2/SpellVisualAnim.h"
 #include "wxl/db2/SpellVisualEffectName.h"
+#include "wxl/db2/SpellVisualKitEffect.h"
 #include "wxl/game/World.hpp"
 #include "wxl/offsets/CGObject_C.hpp"
 #include "wxl/offsets/CGUnitData.hpp"
@@ -134,11 +136,13 @@ namespace wxl_modern_m2::animate::props
         static_assert(kSpellBase + 0xFFFF < 0x80000000u, "the props' spell ids stay positive");
         static_assert(HandSlot(1) == 0 && HandSlot(22) == 0 && HandSlot(2) == 1 && HandSlot(21) == 1 && HandSlot(19) == -1 && HandSlot(-1) == -1,
                       "the hands a kit's attaches hold in");
-        static_assert(BareAnim(104, false) == -1 && BareAnim(188, false) == -1 && BareAnim(-1, true) == -1 && BareAnim(104, true) == 104,
-                      "a prop kit's animation set aside unless EmotePropsKitAnims");
+        static_assert(KitLoop(true, true, 1742, true) == 1742 && KitLoop(false, true, 1772, true) == -1 &&
+                          KitLoop(true, false, 1742, true) == -1 && KitLoop(true, true, 1742, false) == -1 &&
+                          KitLoop(true, true, -1, true) == -1,
+                      "a kit's animation only for the emote's own kit, with EmotePropsKitAnims, a loop its model has");
 
         // ---- Settings ---------------------------------------------------------------------------------------------
-        std::atomic<bool> g_enabled{true}, g_fill{true}, g_kitAnims{false}, g_freeHands{true};
+        std::atomic<bool> g_enabled{true}, g_fill{true}, g_kitAnims{true}, g_freeHands{true};
         std::atomic<uint32_t> g_configSeq{1};
         uint32_t g_configSeen = 0;
         bool g_configured = false;
@@ -179,9 +183,11 @@ namespace wxl_modern_m2::animate::props
         };
         std::unordered_map<uint64_t, Held> g_states, g_oneShots;
         std::unordered_map<uint32_t, std::unique_ptr<uint8_t[]>> g_spells;
-        // The kit rows played without their animation (BareKit): never freed, the client's effects keep a pointer to them
-        // (CEffect +0x1C) for as long as they live.
-        std::unordered_map<uint32_t, std::unique_ptr<uint8_t[]>> g_bareKits;
+        // The kit rows played without their animation (BareKit) or with their retail loop (LoopKit), by kit: never freed,
+        // the client's effects keep a pointer to them (CEffect +0x1C) for as long as they live.
+        std::unordered_map<uint32_t, std::unique_ptr<uint8_t[]>> g_bareKits, g_loopKits;
+        /// A kit's retail loop animation (its SpellVisualKitEffect of type 6, SpellVisualAnim: LoopAnimID), -1 none.
+        std::unordered_map<uint32_t, int32_t> g_kitLoops;
         uint32_t g_scan = 0;
         ULONGLONG g_nextScan = 0, g_nextSummary = 0;
 
@@ -247,37 +253,105 @@ namespace wxl_modern_m2::animate::props
 
         int32_t KitAnim(const void* row, size_t at) { return row ? *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(row) + at) : -1; }
 
-        /// The row a prop kit is played with. An effect of an aura's state kit (type 2: effect flag 0x1000, from
-        /// PlaySpellVisualKit's flags |= 0x21000) whose kit has an animation (SpellVisualKitRec +0x08 > 0) overrides the
-        /// unit's base and torso animation for as long as it lives, whatever m_playAnim says:
-        /// CGUnit_C::ResolveAnimationFallbacks 0x0071E400 (wow_x64 CGUnit_C::ApplyAttachmentAnimOverride) walks the
-        /// unit's effect list (+0xA8; CEffect +0x48 flags, +0x1C its kit, +0x108 the next) for the first such effect, from
-        /// PlayBaseAnimation 0x007385C0 and OnKeyBoneAnimEnd 0x00737BD0. The kits picked for a prop carry the animation of
-        /// the spell they come from (wxl-db2 RetailSpellAnimations: an AnimKit's first segment, past 505 its fallback):
-        /// 16419's high chair 104 sits the drunks down, 84023's 1272 -> 188 LootHold kneels the scrubbers, 46964's 38 Jump
-        /// makes the fisher fall. Unless EmotePropsKitAnims: a copy of the row, its start and loop animations -1, the
+        /// A copy of a kit row (kKitRecSize bytes) with its start and loop animations set; kept in `store` for good.
+        const void* KitCopy(std::unordered_map<uint32_t, std::unique_ptr<uint8_t[]>>& store, uint32_t id, const void* row, int32_t start,
+                            int32_t loop, bool& made)
+        {
+            auto& copy = store[id];
+            made = !copy;
+            if (made)
+            {
+                copy = std::make_unique<uint8_t[]>(kKitRecSize);
+                std::memcpy(copy.get(), row, kKitRecSize);
+                std::memcpy(copy.get() + kKitStartAnim, &start, sizeof start);
+                std::memcpy(copy.get() + kKitAnim, &loop, sizeof loop);
+            }
+            return copy.get();
+        }
+
+        /// The row a prop kit is played with when it plays no animation. An effect of an aura's state kit (type 2:
+        /// effect flag 0x1000, from PlaySpellVisualKit's flags |= 0x21000) whose kit has an animation (SpellVisualKitRec
+        /// +0x08 > 0) overrides the unit's base and torso animation for as long as it lives, whatever m_playAnim says:
+        /// CGUnit_C::ApplyAttachmentAnimOverride 0x0071E400 walks the unit's effect list (+0xA8; CEffect +0x48 flags, +0x1C
+        /// its kit, +0x108 the next) for the first such effect (0x0071E420-0x0071E444), from PlayBaseAnimation 0x007385C0
+        /// and OnKeyBoneAnimEnd 0x00737BD0. A role table's kit carries the animation of the spell it comes from (wxl-db2
+        /// RetailSpellAnimations: an AnimKit's first segment, past 505 its fallback; on ForgeBorn, whose Patch-DB held
+        /// their SpellVisualAnim rows, 16419's high chair 104 sat the drunks down, 84023's 1272 -> 188 LootHold knelt the
+        /// scrubbers, 46964's 38 Jump made the fisher fall): a copy of the row, its start and loop animations -1, the
         /// emote's own animation left to play.
         const void* BareKit(uint32_t id)
         {
             const void* row = KitRow(id);
-            if (!row || g_kitAnims.load(std::memory_order_relaxed))
+            if (!row)
                 return row;
             const int32_t start = KitAnim(row, kKitStartAnim), loop = KitAnim(row, kKitAnim);
-            if (BareAnim(start, false) == start && BareAnim(loop, false) == loop)
+            if (start == -1 && loop == -1)
                 return row; // nothing to set aside
-            auto& bare = g_bareKits[id];
-            if (!bare)
-            {
-                bare = std::make_unique<uint8_t[]>(kKitRecSize);
-                std::memcpy(bare.get(), row, kKitRecSize);
-                const int32_t none = -1;
-                std::memcpy(bare.get() + kKitStartAnim, &none, sizeof none);
-                std::memcpy(bare.get() + kKitAnim, &none, sizeof none);
-                wxl::Log::Info("emote props: kit {} played without its animation {} (start {}), the emote's own playing in its place "
-                               "(EmotePropsKitAnims off)",
+            bool made = false;
+            const void* bare = KitCopy(g_bareKits, id, row, -1, -1, made);
+            if (made)
+                wxl::Log::Info("emote props: kit {} played without the animation the client's row gives it, {} (start {}): the emote's "
+                               "own plays in its place",
                                id, loop, start);
+            return bare;
+        }
+
+        /// A kit's retail loop animation: its first SpellVisualKitEffect of type 6 (animation; wxl-db2's
+        /// SpellVisualBuilder kAnim) names a SpellVisualAnim, whose LoopAnimID (int16, -1 none) is the id retail loops
+        /// while the kit lives. Read once a kit through wxl.db2 (the Patch-DB rows); -1 when a row is missing or the kit
+        /// animates by an AnimKit alone.
+        int32_t RetailKitLoop(uint32_t kit)
+        {
+            if (const auto it = g_kitLoops.find(kit); it != g_kitLoops.end())
+                return it->second;
+            int32_t loop = -1;
+            const wxl::Db2* db2 = g_db2.Get();
+            const auto* effects = db2 && *db2 ? db2->Get<WXL_Db2SpellVisualKitEffectApi>() : nullptr;
+            const auto* anims = db2 && *db2 ? db2->Get<WXL_Db2SpellVisualAnimApi>() : nullptr;
+            if (effects && anims && effects->Status() == 1 && anims->Status() == 1)
+            {
+                WXL_Db2SpellVisualKitEffectRow e{};
+                e.structSize = sizeof e;
+                for (uint32_t i = 0, n = effects->ChildCount(kit); i < n; ++i)
+                {
+                    if (!effects->ChildAt(kit, i, &e) || e.effectType != 6)
+                        continue;
+                    WXL_Db2SpellVisualAnimRow a{};
+                    a.structSize = sizeof a;
+                    if (anims->Find(e.effect, &a))
+                        loop = static_cast<int16_t>(a.loopAnimId & 0xFFFF);
+                    else if (First((uint64_t(7) << 60) | e.effect))
+                        wxl::Log::Info("emote props: kit {}: its animation effect {} names SpellVisualAnim {}, which the client's "
+                                       "Patch-DB lacks: no animation",
+                                       kit, e.id, e.effect);
+                    break;
+                }
             }
-            return bare.get();
+            return g_kitLoops[kit] = loop;
+        }
+
+        /// The kit row with its retail loop animation (start -1: the client's kit has one start animation, played once,
+        /// and the override reads the loop alone, 0x0071E49C).
+        const void* LoopKit(uint32_t id, int32_t loop)
+        {
+            const void* row = KitRow(id);
+            if (!row)
+                return row;
+            bool made = false;
+            const void* copy = KitCopy(g_loopKits, id, row, -1, loop, made);
+            if (made)
+                wxl::Log::Info("emote props: kit {} played with its retail loop animation {} (its SpellVisualAnim), over the "
+                               "emote's own, as retail plays the kit an Emotes row names (EmotePropsKitAnims)",
+                               id, loop);
+            return copy;
+        }
+
+        /// CM2Model::HasSequence 0x00825EE0 (CM2Model_HasSequenceId 0x00825E00, no cap at 505), as RetailAnimIds reads it.
+        bool ModelHas(void* model, int32_t anim)
+        {
+            return model && anim >= 0 &&
+                   reinterpret_cast<off::CM2Model::HasSequence_825EE0Fn>(off::CM2Model::HasSequence_825EE0)(model, nullptr,
+                                                                                                         static_cast<uint32_t>(anim)) != 0;
         }
 
         int32_t Attaches(uint32_t kit) { return stock::AttachCount(kit); }
@@ -470,8 +544,7 @@ namespace wxl_modern_m2::animate::props
                 wxl::Log::Info("emote props: role table: emote {} {} -> kit {}, {}, from {}{}: {}", role.emote, EmoteName(role.emote), role.kit,
                                role.prop, role.from,
                                kitAnim > 0 ? std::string(", its animation ") + std::to_string(kitAnim) +
-                                                 (g_kitAnims.load(std::memory_order_relaxed) ? " played over the emote's (EmotePropsKitAnims)"
-                                                                                              : " set aside (the emote's own plays)")
+                                                 " set aside (a role kit's is another spell's: the emote's own plays)"
                                            : std::string(),
                                own ? "not used (the emote's own kit shows a model)"
                                : !kitRow ? "not in the client's SpellVisualKit (export, RetailLoneKits)"
@@ -552,9 +625,19 @@ namespace wxl_modern_m2::animate::props
                                    emote, EmoteName(emote), guid, ModelName(model), kit, total);
                 return false;
             }
+            // The kit's own animation: only for the kit the emote's own Emotes row names, a loop the model has (KitLoop),
+            // on a state (a one-shot's kit lasts while the torso plays the emote's animation, which a loop would replace).
+            const bool own = !oneShot && Resolve(emote).source == Source::Own;
+            const int32_t retailLoop = own ? RetailKitLoop(kit) : -1;
+            const bool modelHas = ModelHas(model, retailLoop);
+            const int32_t loop = KitLoop(own, g_kitAnims.load(std::memory_order_relaxed), retailLoop, modelHas);
+            if (own && retailLoop >= 0 && !modelHas && First((uint64_t(8) << 60) | (uint64_t(NameHash(ModelName(model))) << 24) | kit))
+                wxl::Log::Info("emote props: emote {} {} of unit 0x{:016X} ({}): kit {}'s loop animation {} not played: the model has "
+                               "no such sequence (the emote's own plays)",
+                               emote, EmoteName(emote), guid, ModelName(model), kit, retailLoop);
             KitData data;
             data.spell = SpellFor(emote);
-            data.kit = BareKit(kit);
+            data.kit = loop >= 0 ? LoopKit(kit, loop) : BareKit(kit);
             data.type = 2;
             stock::PlayKit(unit, nullptr, &data);
             held.emote = emote;
@@ -569,9 +652,11 @@ namespace wxl_modern_m2::animate::props
                 const Resolved& r = Resolve(emote);
                 const std::string role = r.role ? std::string(": ") + r.role->prop + ", from " + r.role->from : std::string();
                 wxl::Log::Info("emote props: emote {} {} ({}, animation {}) of unit 0x{:016X} ({}): kit {} played, {}{}; {} of its {} model "
-                               "attaches on the model, {} effects",
+                               "attaches on the model, {} effects; {}",
                                emote, EmoteName(emote), oneShot ? "one-shot" : "state", held.anim, guid, ModelName(model), kit, SourceText(r),
-                               role.c_str(), on, total, held.effects);
+                               role.c_str(), on, total, held.effects,
+                               loop >= 0 ? "its retail loop animation " + std::to_string(loop) + " over the emote's"
+                                         : std::string("the emote's own animation"));
             }
             return true;
         }
@@ -742,7 +827,9 @@ namespace wxl_modern_m2::animate::props
         wxl::Log::Info("emote props: {}{}{}{}{}", first ? "" : "from now ",
                        enabled ? "a unit in an emote of a kit holds its props (EmoteProps)" : "no prop (EmoteProps off)",
                        enabled ? (fill ? ", an emote without a kit taking the role table's (EmotePropsFill)" : ", only the kits the rows name") : "",
-                       enabled ? (kitAnims ? ", the kit's animation over the emote's (EmotePropsKitAnims)" : ", the emote's own animation (the kit's set aside)")
+                       enabled ? (kitAnims ? ", the retail loop animation of a kit the emote's own row names over the emote's, when the "
+                                             "model has it (EmotePropsKitAnims; a role kit's set aside)"
+                                           : ", the emote's own animation (every kit's set aside)")
                                : "",
                        enabled && fill ? (freeHands ? ", a role kit only in hands the unit's own items leave free (EmotePropsFreeHands)"
                                                     : ", a role kit even in a hand holding the unit's own item")
