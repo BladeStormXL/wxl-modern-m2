@@ -63,10 +63,6 @@ wxl_add_unit_test(wxl-modern-m2-item-tables SOURCES ItemTablesTest.cpp "${src}/c
 # row of it, or one that draws nothing and no item names; a row that draws, never.
 wxl_add_unit_test(wxl-modern-m2-retail-display-rule SOURCES RetailDisplayRuleTest.cpp "${src}/character/items/RetailDisplayRule.cpp" INCLUDE "${src}")
 
-# A player's armour EquipVisibleItem left off (its display unknown yet), laid once it can; GetDisplayID's answer of a
-# display still 0 for an item of a retail appearance.
-wxl_add_unit_test(wxl-modern-m2-pending-slots SOURCES PendingSlotsTest.cpp INCLUDE "${src}")
-
 # A shoulder model's group 26 variant a display shows (made-up files; the deployed goblin raid shoulders too).
 wxl_add_unit_test(wxl-modern-m2-shoulder-geosets SOURCES ShoulderGeosetsTest.cpp "${src}/character/items/ShoulderGeosets.cpp" INCLUDE "${src}")
 
@@ -129,10 +125,6 @@ target_include_directories(wxl-modern-m2-blend-modes PRIVATE "${PROJECT_SOURCE_D
 # own image (skipped without $WXL_WOW_EXE).
 wxl_add_stock_test(wxl-modern-m2-hand-rows SOURCES HandRowCallersTest.cpp LINK WarcraftXL::sdk)
 target_include_directories(wxl-modern-m2-hand-rows PRIVATE "${PROJECT_SOURCE_DIR}/src")
-
-# What RetailItemsPendingSlots hooks and calls (EquipVisibleItem, RefreshComponentItem), in Wow.exe's own image
-# (skipped without $WXL_WOW_EXE).
-wxl_add_stock_test(wxl-modern-m2-pending-slots-stock SOURCES PendingSlotsStockTest.cpp LINK WarcraftXL::sdk)
 
 # What the AnimateMT phase on the animation pool rests on (animate/AnimateThreads.hpp), in Wow.exe's own image: the
 # client's threaded branch, the early return of a model already stamped, the closure of AnimateMT's calls and the

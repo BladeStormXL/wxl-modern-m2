@@ -10,7 +10,6 @@
 #include "character/items/ItemAppearance.hpp"
 #include "character/items/ItemCollections.hpp"
 #include "character/items/ItemTables.hpp"
-#include "character/items/PendingSlots.hpp"
 #include "character/items/RetailDisplayRule.hpp"
 #include "character/items/RetailItemsInternal.hpp"
 #include "character/looks/CharacterGeosets.hpp"
@@ -157,21 +156,17 @@ namespace wxl_modern_m2::character::items
     uint32_t __fastcall VisibleItem_C_GetDisplayID(const int32_t* item, void* edx)
     {
         const uint32_t display = g_getDisplayId(item, edx);
-        if (!g_config.on || !item || static_cast<int32_t>(display) < 0 || display >= kTagBase)
+        if (!g_config.on || !item || static_cast<int32_t>(display) <= 0 || display >= kTagBase)
             return display;
         // An item of no retail appearance by its ItemID (the server's own entries, which the client's Item.dbc lacks):
         // its display, when that is a retail one the client has no drawing of (TagOfRetailDisplay). Its
         // weapons too: CGPlayer_C::GetVirtualItemDisplayID (0x006E05D0) asks here (0x006E062A), and
-        // GetVirtualItemDisplayRec (0x006DC7E0) reads the tag's row, which AddHandItem draws. A display still 0 (the
-        // item cache has not answered and Item.dbc lacks the item) takes the item's retail appearance when it has one:
-        // EquipVisibleItem returns on 0 and nothing calls it again when the answer comes (PendingSlots.hpp).
-        const uint32_t tag = pending::DisplayAnswer(
-            display, static_cast<uint32_t>(std::abs(item[0])), kTagBase, [](uint32_t i, uint32_t d) { return Tag(i, d); },
-            [](uint32_t d) { return TagOfRetailDisplay(d); });
-        if (tag == display)
-            return display;
+        // GetVirtualItemDisplayRec (0x006DC7E0) reads the tag's row, which AddHandItem draws.
+        uint32_t tag = Tag(static_cast<uint32_t>(std::abs(item[0])), display);
+        if (!tag)
+            tag = TagOfRetailDisplay(display);
         // Who asked (once per item and caller: EquipVisibleItem 0x006E08C0 lays it on the world's model).
-        if (g_config.trace)
+        if (tag && g_config.trace)
         {
             const auto from = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(_ReturnAddress()));
             Tell(false, "trace-display", (uint64_t{static_cast<uint32_t>(std::abs(item[0]))} << 32) | from,
@@ -179,7 +174,7 @@ namespace wxl_modern_m2::character::items
                      ") -> display id " + std::to_string(tag) +
                      ", asked from " + Hex(from) + (InWorld() ? " in the world" : " on a glue screen") + " (RetailItemsTrace)");
         }
-        return tag;
+        return tag ? tag : display;
     }
 
     // CGUnit_C::GetVirtualItemDisplayRec, Wow.exe 0x0071F540 (thiscall: slot, record out): a unit's (not a player's:

@@ -175,7 +175,6 @@ namespace wxl_modern_m2::character::items
         if (g_config.outfit && !g_dress.Attach("CCharacterCreation::Dress", off::CCharacterCreation::Dress, &CCharacterCreation_Dress))
             wxl::Log::Warn("items: CCharacterCreation::Dress not hooked: a new character wears CharStartOutfit (RetailCreationOutfit)");
         g_installed = true;
-        InstallPending();
         if (buckles::Install())
             collections::Install();
         const bool published = wxl::Publish<WXL_CreationOutfitApi>(&g_outfitApi);
