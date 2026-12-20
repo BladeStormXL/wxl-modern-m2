@@ -7,6 +7,7 @@
 #include "animate/RetailAnimIds.hpp"
 #include "character/CharacterSettings.settings.hpp"
 #include "character/Install.hpp"
+#include "character/items/RetailItems.hpp"
 #include "character/looks/LookScript.hpp"
 #include "character/looks/Looks.hpp"
 #include "diagnostics/RibbonTrace.hpp"
@@ -145,6 +146,7 @@ class ModernM2 : public Extension
     void OnUpdate(float dt, uint32_t) override
     {
         wxl_modern_m2::character::looks::Frame();
+        wxl_modern_m2::character::items::PendingFrame();
         wxl_modern_m2::wind::Frame(dt);
         wxl_modern_m2::animate::Frame();
         wxl_modern_m2::animate::props::Frame();

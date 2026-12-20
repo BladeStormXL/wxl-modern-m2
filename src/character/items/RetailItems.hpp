@@ -111,6 +111,11 @@ namespace wxl_modern_m2::character::items
     /// Lays the hooks (false: not all in, every item keeps its 3.3.5 appearance).
     bool Install();
 
+    /// RetailItemsPendingSlots (character/items/PendingSlots.hpp): its hook on CGPlayer_C::EquipVisibleItem, from Install.
+    bool InstallPending();
+    /// Each frame, in the world: the armour EquipVisibleItem left off a player laid once it can.
+    void PendingFrame();
+
     /// Whether a display id is a tag of this module.
     bool IsTag(uint32_t displayId);
 
@@ -133,6 +138,7 @@ namespace wxl_modern_m2::character::items
     // The natives.
     int32_t __fastcall ItemDisplayInfo_GetRecord(void* db, void* edx, int32_t id, uint8_t* rec);
     uint32_t __fastcall VisibleItem_C_GetDisplayID(const int32_t* item, void* edx);
+    void __fastcall CGPlayer_C_EquipVisibleItem(uint8_t* player, void* edx, const int32_t* item, int32_t slot);
     int32_t __fastcall CGUnit_C_GetVirtualItemDisplayRec(uint8_t* unit, void* edx, uint32_t slot, uint8_t* rec);
     void __fastcall CCharacterComponent_AddItem(uint8_t* self, void* edx, int32_t slot, const uint8_t* rec, int32_t visual);
     void __fastcall CCharacterComponent_AddItemById(uint8_t* self, void* edx, int32_t slot, int32_t display, int32_t visual);
