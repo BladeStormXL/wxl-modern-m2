@@ -113,8 +113,14 @@ namespace wxl_modern_m2::character::items
 
     /// RetailItemsPendingSlots (character/items/PendingSlots.hpp): its hook on CGPlayer_C::EquipVisibleItem, from Install.
     bool InstallPending();
-    /// Each frame, in the world: the armour EquipVisibleItem left off a player laid once it can.
+    /// Each frame, in the world: the armour EquipVisibleItem left off a player, or found off its component while worn,
+    /// laid once it can.
     void PendingFrame();
+    /// The world entered (true) or left (false): PendingFrame walks the world's objects only in between.
+    void PendingWorld(bool in);
+    /// From RemoveItemBySlot and RemoveItemByType's hooks: one line per call that emptied item slots (`emptied` a mask
+    /// of them), with its caller's return address `from` and the unit the component belongs to.
+    void TellRemoval(const uint8_t* component, const char* what, uint32_t arg, uint32_t emptied, uintptr_t from);
 
     /// Whether a display id is a tag of this module.
     bool IsTag(uint32_t displayId);

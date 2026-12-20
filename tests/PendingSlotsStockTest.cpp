@@ -83,5 +83,11 @@ int main(int argc, char** argv)
 
     // The world's equip change goes through EquipVisibleItem, the hook's way in.
     Check(CallWithin(kUpdateInventoryComponent, 0x400, kEquipVisibleItem) != 0, "UpdateInventoryComponent calls EquipVisibleItem");
+
+    // The head and the shoulders the watch leaves alone: the barber shop and the X-ray vision take them off through
+    // RemoveItemBySlot while the item stays worn.
+    constexpr uint32_t kRemoveItemBySlot = 0x004EE6D0;
+    Check(CallWithin(0x0052F9B0, 0x200, kRemoveItemBySlot) != 0, "the barber shop's SMSG_ENABLE_BARBER_SHOP takes slots off (RemoveItemBySlot)");
+    Check(CallWithin(0x006D73E0, 0x80, kRemoveItemBySlot) != 0, "XRayVisionEffectProc takes slots off (RemoveItemBySlot)");
     return stock::Result();
 }

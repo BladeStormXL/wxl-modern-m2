@@ -22,6 +22,7 @@
 #include "wxl/offsets/free/T.hpp"
 
 #include <atomic>
+#include <intrin.h>
 #include <map>
 #include <mutex>
 #include <set>
@@ -313,11 +314,17 @@ namespace wxl_modern_m2::character::items::buckles
         /// m_itemDisplayID[slot] zeroed, g_removeItemHandlerTable's eight section functions run, no call to
         /// 0x004EE460; the head and the shoulders alone call it, 0x004EE6FD and 0x004EE70D): the world's way to take an
         /// item off (CGPlayer_C::UpdateInventoryComponent 0x006E1E10 -> RemoveItemBySlot), and HideCloak's.
-        void AfterEmptied(uint8_t* self, const Displays& before, const char* what, uint32_t arg)
+        void AfterEmptied(uint8_t* self, const Displays& before, const char* what, uint32_t arg, uintptr_t from)
         {
             if (!self)
                 return;
             CM2Model* model = Component{self}.Model();
+            uint32_t emptied = 0;
+            for (uint32_t s = 0; s < kItemSlots; ++s)
+                if (before.id[s] && !Component{self}.Item(s))
+                    emptied |= 1u << s;
+            // Who took the armour off (RetailItemsPendingSlots' line, one a call).
+            items::TellRemoval(self, what, arg, emptied, from);
             for (uint32_t s = 0; s < kItemSlots; ++s)
             {
                 if (!before.id[s] || Component{self}.Item(s))
@@ -343,7 +350,7 @@ namespace wxl_modern_m2::character::items::buckles
     {
         const Displays before = self ? DisplaysOf(self) : Displays{};
         g_removeItemBySlot(self, edx, invSlot);
-        AfterEmptied(self, before, "RemoveItemBySlot", invSlot);
+        AfterEmptied(self, before, "RemoveItemBySlot", invSlot, reinterpret_cast<uintptr_t>(_ReturnAddress()));
     }
 
     // CCharacterComponent::RemoveItemByType, Wow.exe 0x004EEB30 (thiscall: inventory type): the same inlined switch.
@@ -351,7 +358,7 @@ namespace wxl_modern_m2::character::items::buckles
     {
         const Displays before = self ? DisplaysOf(self) : Displays{};
         g_removeItemByType(self, edx, invType);
-        AfterEmptied(self, before, "RemoveItemByType", invType);
+        AfterEmptied(self, before, "RemoveItemByType", invType, reinterpret_cast<uintptr_t>(_ReturnAddress()));
     }
 
     void Configure(bool textures, bool geosets, bool skinnedModels)

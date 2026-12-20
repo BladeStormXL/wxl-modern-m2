@@ -114,6 +114,46 @@ namespace
         CHECK(pending::ItemSlotOf(9) == 8 && pending::ItemSlotOf(14) == 10 && pending::ItemSlotOf(18) == pending::kNoItemSlot);
     }
 
+    void WatchLaysALostSlotAfterAWatch()
+    {
+        // A worn chest the component lacks (taken off by a path that never lays it again): remembered, laid once the
+        // entry is a watch old, then nothing more; the client laying it first drops it.
+        pending::Seen worn = Worn(19019, 55001);
+        CHECK(pending::LostSlot(worn, false, false));
+        CHECK(!pending::LostSlot(worn, true, false));   // the helm or cloak hidden by the player
+        CHECK(!pending::LostSlot(worn, false, true));   // an NPC's baked skin
+        pending::Seen laid = worn;
+        laid.laid = 55001;
+        CHECK(!pending::LostSlot(laid, false, false));
+        pending::Seen form = worn;
+        form.canEquip = false;
+        CHECK(!pending::LostSlot(form, false, false));
+        pending::Seen unknown = worn;
+        unknown.display = 0;
+        CHECK(!pending::LostSlot(unknown, false, false));
+        for (uint32_t s : pending::kWatchedSlots)
+            CHECK(s != 0 && s != 2 && pending::ItemSlotOf(s) != pending::kNoItemSlot);
+
+        pending::Tracker t;
+        World w;
+        w.At(kPlayer, kChest) = worn;
+        CHECK(t.Remember(kPlayer, kChest, 19019, pending::Why::Lost, 1000));
+        // Found empty again by the next watch: the entry keeps its time.
+        CHECK(!t.Remember(kPlayer, kChest, 19019, pending::Why::Lost, 1250));
+        CHECK(t.Walk([&](uint64_t g, uint32_t s) { return w.slots[{g, s}]; }, [&](const pending::Entry& e, uint32_t i) { w.laid.emplace_back(e.guid, i); },
+                     1100, 250) == 0);
+        CHECK(t.Size() == 1 && w.laid.empty());
+        CHECK(t.Walk([&](uint64_t g, uint32_t s) { return w.slots[{g, s}]; }, [&](const pending::Entry& e, uint32_t i) { w.laid.emplace_back(e.guid, i); },
+                     1250, 250) == 1);
+        CHECK(t.Size() == 0 && w.laid.size() == 1 && w.laid[0].second == 3);
+        // The client lays it within the watch: dropped, no refresh.
+        CHECK(t.Remember(kPlayer, kChest, 19019, pending::Why::Lost, 2000));
+        w.At(kPlayer, kChest).laid = 55001;
+        CHECK(t.Walk([&](uint64_t g, uint32_t s) { return w.slots[{g, s}]; }, [&](const pending::Entry& e, uint32_t i) { w.laid.emplace_back(e.guid, i); },
+                     2300, 250) == 0);
+        CHECK(t.Size() == 0 && w.laid.size() == 1);
+    }
+
     void DisplayAnswerDrawsARetailItemAtOnce()
     {
         // Item 19019 has a retail appearance (its tag 0x40000007 whatever the display), item 2000123 none.
@@ -139,6 +179,7 @@ int main()
     TrackerDropsAGoneOrChangedOrLaidSlot();
     TrackerWaitsForTheFormAndTheComponent();
     TrackerKeepsBodySlotsAlone();
+    WatchLaysALostSlotAfterAWatch();
     DisplayAnswerDrawsARetailItemAtOnce();
     if (g_failures)
         std::printf("%d failure(s)\n", g_failures);

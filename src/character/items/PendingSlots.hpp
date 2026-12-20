@@ -10,8 +10,9 @@
 // as soon as its data arrives. The tracker keeps each such (player, inventory slot, item); each frame, once the slot's
 // item has a display, the unit wears items and its component still lacks the slot, CGUnit_C::RefreshComponentItem
 // (0x00723730: RemoveItem, then EquipVisibleItem of the slot's visible item) lays it, once. An entry whose player is
-// gone, whose slot's item changed or whose slot the client filled itself is dropped. No client code here: the
-// client's side is RetailItemsPending.cpp.
+// gone, whose slot's item changed or whose slot the client filled itself is dropped. A watch every 250 ms remembers
+// the same way a worn body slot its component lacks while everything lays it (armour taken off by a path that never
+// lays it again), laid if still empty a watch later. No client code here: the client's side is RetailItemsPending.cpp.
 
 #include <cstddef>
 #include <cstdint>
@@ -70,14 +71,22 @@ namespace wxl_modern_m2::character::items::pending
         Display,   ///< the item's display unknown yet (GetDisplayID 0)
         Form,      ///< the unit wears no items in its form (CanEquipItemsInThisForm false)
         Component, ///< no character component yet
+        Lost,      ///< found empty by the frame's watch while everything lays it (taken off by another path)
     };
 
     inline const char* NameOf(Why why)
     {
         return why == Why::Display ? "its display unknown yet (no item cache answer, not in Item.dbc)"
              : why == Why::Form    ? "the unit wearing no items in its form"
+             : why == Why::Lost    ? "its slot found empty on the component while it can be worn"
                                    : "no character component yet";
     }
+
+    /// The inventory slots the frame's watch looks at (WatchedSlots): the body's, item slots 2 to 8 and the cloak's
+    /// (shirt, chest, waist, legs, feet, wrists, hands, back). Not the head and the shoulders: the barber shop
+    /// (CGBarberShop::Packet_SMSG_ENABLE_BARBER_SHOP 0x0052F9B0) and the X-ray vision (CGPlayer_C::XRayVisionEffectProc
+    /// 0x006D73E0) take them off on purpose while the item stays worn.
+    inline constexpr uint32_t kWatchedSlots[] = {3, 4, 5, 6, 7, 8, 9, 14};
 
     struct Entry
     {
@@ -99,32 +108,44 @@ namespace wxl_modern_m2::character::items::pending
         uint32_t laid = 0;         ///< the component's display in the slot's item slot (0: empty)
     };
 
+    /// Whether the frame's watch remembers a slot: worn (an item with a display), wearable (the form, a component,
+    /// not an NPC's baked skin, not hidden by the player's choice) and empty on the component.
+    constexpr bool LostSlot(const Seen& s, bool hidden, bool bakedSkin)
+    {
+        return s.present && s.item && s.display > 0 && s.canEquip && s.component && !hidden && !bakedSkin && s.laid == 0;
+    }
+
     class Tracker
     {
     public:
         static constexpr size_t kCapacity = 256;
 
-        /// Keeps (player, slot, item), replacing that player and slot's earlier entry; the oldest goes when full.
-        void Remember(uint64_t guid, uint32_t invSlot, uint32_t item, Why why, uint64_t now)
+        /// Keeps (player, slot, item), replacing that player and slot's earlier entry (its time kept when the item and
+        /// the reason are the same: a slot the watch finds empty again ages); the oldest goes when full. False when
+        /// nothing new was kept (an entry already there, or refused).
+        bool Remember(uint64_t guid, uint32_t invSlot, uint32_t item, Why why, uint64_t now)
         {
             if (!guid || !item || ItemSlotOf(invSlot) == kNoItemSlot)
-                return;
+                return false;
             for (Entry& e : m_entries)
                 if (e.guid == guid && e.invSlot == invSlot)
                 {
+                    if (e.item == item && e.why == why)
+                        return false;
                     e.item = item, e.why = why, e.since = now;
-                    return;
+                    return true;
                 }
             if (m_entries.size() >= kCapacity)
                 m_entries.erase(m_entries.begin());
             m_entries.push_back({guid, invSlot, item, why, now});
+            return true;
         }
 
-        /// Each entry: `look(guid, invSlot)` gives a Seen; an entry ready calls `lay(entry, itemSlot)` once and goes;
-        /// one whose player is gone, whose item changed or whose slot is laid goes without a call; any other stays.
-        /// Returns how many were laid.
+        /// Each entry: `look(guid, invSlot)` gives a Seen; an entry ready and at least `minAge` old (the caller's clock
+        /// `now`) calls `lay(entry, itemSlot)` once and goes; one whose player is gone, whose item changed or whose
+        /// slot is laid goes without a call; any other stays. Returns how many were laid.
         template <class Look, class Lay>
-        uint32_t Walk(Look&& look, Lay&& lay)
+        uint32_t Walk(Look&& look, Lay&& lay, uint64_t now = 0, uint64_t minAge = 0)
         {
             uint32_t laid = 0;
             // The ready ones out first: `lay` re-enters EquipVisibleItem, which may remember again.
@@ -134,7 +155,7 @@ namespace wxl_modern_m2::character::items::pending
                 const Entry e = m_entries[i];
                 const Seen s = look(e.guid, e.invSlot);
                 const bool gone = !s.present || s.item != e.item || s.laid != 0;
-                const bool can = !gone && s.display > 0 && s.canEquip && s.component;
+                const bool can = !gone && s.display > 0 && s.canEquip && s.component && now - e.since >= minAge;
                 if (gone || can)
                 {
                     m_entries.erase(m_entries.begin() + static_cast<std::ptrdiff_t>(i));
