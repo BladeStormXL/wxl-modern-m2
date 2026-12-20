@@ -44,6 +44,9 @@ wxl_add_unit_test(wxl-modern-m2-sheet-cache SOURCES SheetCacheTest.cpp "${src}/c
 # With WXL_SLOT_DIR (patch-deployment): the human man's eye colour under a blind eye (a slot of several layers).
 set_tests_properties(wxl-modern-m2-sheet-compose PROPERTIES ENVIRONMENT
     "WXL_SHEET_DIR=$ENV{WXL_SHEET_DIR};WXL_SHEET_OUT=$ENV{WXL_SHEET_OUT};WXL_SLOT_DIR=$ENV{WXL_SLOT_DIR};WXL_SHEET_MANIFEST=$ENV{WXL_SHEET_MANIFEST};WXL_SHEET_SIZE=$ENV{WXL_SHEET_SIZE}")
+# The armour layers a sheet holds after one item changes (a made-up component driven as the client drives one): every
+# worn item's, whatever section changed.
+wxl_add_unit_test(wxl-modern-m2-armour-layers SOURCES ArmourLayersTest.cpp INCLUDE "${src}")
 
 # A worn item's retail appearance without the client: the files picked for a wearer (race, sex, class, position), a
 # model's textures by type, a section's first material, the geosets past group 20, rows missing.

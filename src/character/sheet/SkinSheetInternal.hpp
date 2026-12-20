@@ -43,6 +43,9 @@ namespace wxl_modern_m2::character::skin
         {
             inline const auto GeosRenderPrep = reinterpret_cast<void(__fastcall*)(uint8_t*, void*)>(off::CCharacterComponent::GeosRenderPrep);
             inline const auto DestroyRenderTextures = reinterpret_cast<void(__fastcall*)(uint8_t*, void*)>(off::CCharacterComponent::DestroyRenderTextures);
+            /// ItemsLoaded(wait), 0x004ED6D0 (thiscall, its result in al): the dirty sections' item textures asked and
+            /// their m_layerMask bits set by whether each is read.
+            inline const auto ItemsLoaded = reinterpret_cast<uint32_t(__fastcall*)(uint8_t*, void*, int32_t)>(off::CCharacterComponent::ItemsLoaded);
             inline const auto ReplaceTexture = reinterpret_cast<void(__fastcall*)(client::CM2Model*, void*, uint32_t, void*)>(off::CM2Model::ReplaceTexture);
             inline const auto CGxTexFlags_ctor = reinterpret_cast<void(__fastcall*)(client::CGxTexFlags*, void*, client::EGxTexFilter, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)>(off::CGxTexFlags::ctor);
             using TexFunc = void(__cdecl*)(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, void*, uint32_t&, const void*&);
