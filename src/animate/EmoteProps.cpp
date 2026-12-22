@@ -159,7 +159,7 @@ namespace wxl_modern_m2::animate::props
         bool g_tablesTried = false;
         std::unordered_map<uint32_t, EmoteRow> g_emotes;
         /// Retail's SpellVisualEffectName.TextureFileDataID by name id, when set: the texture retail gives the model's
-        /// object skin (type 2), which the client's SpellVisualEffectNameRec has no field for (the farmhands' scythe
+        /// object skin (type 2), which the client's SpellVisualEffectNameRec has no field for (the herbalism scythe
         /// axe_1h_herbalism_b_01, name 43731 -> 4533624, drawn the shared model's solid white without it).
         std::unordered_map<uint32_t, uint32_t> g_nameTextures;
 
@@ -276,9 +276,9 @@ namespace wxl_modern_m2::animate::props
         /// its kit, +0x108 the next) for the first such effect (0x0071E420-0x0071E444), from PlayBaseAnimation 0x007385C0
         /// and OnKeyBoneAnimEnd 0x00737BD0. A role table's kit carries the animation of the spell it comes from (wxl-db2
         /// RetailSpellAnimations: an AnimKit's first segment, past 505 its fallback; where the client's tables held
-        /// their SpellVisualAnim rows, 16419's high chair 104 sat the drunks down, 84023's 1272 -> 188 LootHold knelt the
-        /// scrubbers, 46964's 38 Jump made the fisher fall): a copy of the row, its start and loop animations -1, the
-        /// emote's own animation left to play.
+        /// their SpellVisualAnim rows, 16419's high chair 104 sat a drinking unit down, 84023's 1272 -> 188 LootHold
+        /// knelt a scrubbing one, 46964's 38 Jump made a fishing one fall): a copy of the row, its start and loop
+        /// animations -1, the emote's own animation left to play.
         const void* BareKit(uint32_t id)
         {
             const void* row = KitRow(id);
@@ -599,8 +599,9 @@ namespace wxl_modern_m2::animate::props
         bool Pose(void* unit, uint64_t guid, uint32_t emote, uint32_t kit, bool oneShot, Held& held)
         {
             void* model = Model(unit);
-            // A role kit leaves a hand the unit's own item fills to that item (EmotePropsFreeHands): the server gives
-            // most extras their tool (creature_equip_template), which the work animations hold (136 EmoteWorkNoSheathe).
+            // A role kit leaves a hand the unit's own item fills to that item (EmotePropsFreeHands): the server often
+            // gives a working unit its tool (creature_equip_template), which the work animations hold (136
+            // EmoteWorkNoSheathe).
             if (g_freeHands.load(std::memory_order_relaxed) && Resolve(emote).source == Source::Role)
             {
                 uint32_t item = 0;
