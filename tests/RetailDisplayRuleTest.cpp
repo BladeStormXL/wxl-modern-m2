@@ -156,8 +156,8 @@ namespace
         return v;
     }
 
-    // The retail row's ItemVisual and ParticleColorID. The rows are the deployed ones (patch-data's
-    // ItemDisplayInfo.dbc against patch-db's itemdisplayinfo.db2, compared by a script): 683827 (item 68163: retail
+    // The retail row's ItemVisual and ParticleColorID. The rows are the deployed ones (the 3.3.5
+    // ItemDisplayInfo.dbc against the retail itemdisplayinfo.db2, compared by a script): 683827 (item 68163: retail
     // ItemVisual 130, the 3.3.5 row's 0), 125327 (item 103827: retail ParticleColorID 1143, the 3.3.5 row's 0; the
     // stock ParticleColor has no 1143), 695118 (116116: ItemVisual 25 in both).
     void Effects()
@@ -182,7 +182,7 @@ namespace
         CHECK(e.visual == 0 && e.particleColor == 0 && !e.visualDropped && !e.colorDropped);
 
         // Written into the row: its two columns and nothing else (695118's 25 stays 25; a 3.3.5 colour the retail row
-        // has not is cleared: the row no longer depends on patch-data's columns 23 and 24).
+        // has not is cleared: the row no longer depends on the 3.3.5 table's columns 23 and 24).
         Row row;
         row.Set(field::m_inventoryIcon_0, "inv_sword_1h_draenorcrafted_d_01_a");
         uint8_t before[field::kSize];

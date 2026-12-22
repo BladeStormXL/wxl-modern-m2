@@ -18,7 +18,7 @@
 //  - no 3.3.5 row: the retail one (the imported items);
 //  - a 3.3.5 row that draws nothing (its two model names, two model textures and eight body textures empty) and that no
 //    item of Item.dbc names: the retail one too (RetailItemsIconOnlyRows). From a script over the deployed
-//    patch-data tables and patch-db's itemdisplayinfo.db2 (18 697 rows): of the 57 997 rows before those added, 7 594
+//    3.3.5 tables and the deployed retail itemdisplayinfo.db2 (18 697 rows): of the 57 997 rows before those added, 7 594
 //    draw nothing, none of them at an id the deployed retail table has, and 5 321 of them are named by an item of Item.dbc
 //    (rings, trinkets...): a later export that adds such an id leaves those alone. The 6 797 added rows all draw
 //    nothing, no item of Item.dbc names them, and 1 067 of them are at an id the deployed retail table has;

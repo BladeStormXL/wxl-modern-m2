@@ -298,7 +298,7 @@ namespace wxl_modern_m2::animate::props
 
         /// A kit's retail loop animation: its first SpellVisualKitEffect of type 6 (animation; wxl-db2's
         /// SpellVisualBuilder kAnim) names a SpellVisualAnim, whose LoopAnimID (int16, -1 none) is the id retail loops
-        /// while the kit lives. Read once a kit through wxl.db2 (the Patch-DB rows); -1 when a row is missing or the kit
+        /// while the kit lives. Read once a kit through wxl.db2 (the data's rows); -1 when a row is missing or the kit
         /// animates by an AnimKit alone.
         int32_t RetailKitLoop(uint32_t kit)
         {
@@ -322,7 +322,7 @@ namespace wxl_modern_m2::animate::props
                         loop = static_cast<int16_t>(a.loopAnimId & 0xFFFF);
                     else if (First((uint64_t(7) << 60) | e.effect))
                         wxl::Log::Info("emote props: kit {}: its animation effect {} names SpellVisualAnim {}, which the client's "
-                                       "Patch-DB lacks: no animation",
+                                       "data lacks: no animation",
                                        kit, e.id, e.effect);
                     break;
                 }
