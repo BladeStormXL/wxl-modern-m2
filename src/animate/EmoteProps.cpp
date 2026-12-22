@@ -60,7 +60,7 @@ namespace wxl_modern_m2::animate::props
         /// CGUnit_C::IsInCombat(), thiscall, its answer in al (0x0071AFB0).
         using InCombatFn = bool(__fastcall*)(void* unit, void* edx);
 
-        /// SpellVisualKitModelAttachRec +0x0C m_attachmentID (wowdev DB/SpellVisualKitModelAttach: id, kit, effect
+        /// SpellVisualKitModelAttachRec +0x0C m_attachmentID (SpellVisualKitModelAttach.dbc: id, kit, effect
         /// name, attachment; -1 the model's base position).
         constexpr size_t kAttachAttachment = 0x0C;
 
@@ -89,7 +89,7 @@ namespace wxl_modern_m2::animate::props
         /// zeroed but its id (no visual, no aura, no missile, no attribute: PlaySpellVisualKit reads only those).
         constexpr size_t kSpellRecSize = 0x2A8;
         // CEffect (CGObject_C::ClearSpellEffect 0x00743B4E-0x00743B63): +0x18 its spell id, +0x108 the next effect;
-        // +0x00 its model, +0x20 its SpellVisualEffectNameRec (wow_x64 Effect_C.h; CEffect::InitFromUnit 0x006F7C40).
+        // +0x00 its model, +0x20 its SpellVisualEffectNameRec (CEffect::InitFromUnit 0x006F7C40).
         constexpr size_t kEffectSpellId = 0x18, kEffectNext = 0x108, kEffectModel = 0x00, kEffectName = 0x20;
 
         // The client's texture calls, as character/items/BeltBuckles.cpp makes a model's.
@@ -275,7 +275,7 @@ namespace wxl_modern_m2::animate::props
         /// CGUnit_C::ApplyAttachmentAnimOverride 0x0071E400 walks the unit's effect list (+0xA8; CEffect +0x48 flags, +0x1C
         /// its kit, +0x108 the next) for the first such effect (0x0071E420-0x0071E444), from PlayBaseAnimation 0x007385C0
         /// and OnKeyBoneAnimEnd 0x00737BD0. A role table's kit carries the animation of the spell it comes from (wxl-db2
-        /// RetailSpellAnimations: an AnimKit's first segment, past 505 its fallback; on ForgeBorn, whose Patch-DB held
+        /// RetailSpellAnimations: an AnimKit's first segment, past 505 its fallback; where the client's tables held
         /// their SpellVisualAnim rows, 16419's high chair 104 sat the drunks down, 84023's 1272 -> 188 LootHold knelt the
         /// scrubbers, 46964's 38 Jump made the fisher fall): a copy of the row, its start and loop animations -1, the
         /// emote's own animation left to play.

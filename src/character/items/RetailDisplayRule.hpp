@@ -26,7 +26,7 @@
 // RetailItemsPreferRetail (off by default): a 3.3.5 row that draws gives way to the retail row of its id when that row
 // draws too (a model, or a body texture: ItemDisplayInfoMaterialRes), except the ids of RetailItemsPreferRetailKeep.
 // The display ids of both tables name the same item almost always: from a script over the client's deployed
-// ItemDisplayInfo.dbc and the complete 12.1.7 tables (5.tools/retail-port/prefer_retail_keep.py), of the 31 597
+// ItemDisplayInfo.dbc and the complete 12.1.7 tables, of the 31 597
 // rows that draw and have a retail row of their id, 87 name other files (73 retail rows of nothing, 11 of geosets
 // alone, 3 other textures: 302, 3153, 53807): the keep list. A retail row that draws nothing (an icon, geosets alone)
 // never takes a row that draws: the icon and the drawing stay the client's. Who asks: the same callers as above (a
