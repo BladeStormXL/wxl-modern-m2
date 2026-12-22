@@ -13,6 +13,7 @@
 #include "wxl/offsets/WowClientDB.hpp"
 #include "wxl/offsets/free/G.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <deque>
 #include <map>
@@ -226,7 +227,9 @@ namespace wxl_modern_m2::character::items
         ///  - its row draws nothing and no item of Item.dbc names it (RetailItemsIconOnlyRows): the added rows at the
         ///    retail ids of the generated items' appearances (entry 1 000 000 and up), the icon alone, the drawing left
         ///    to the retail files. The tag's row is that row (its icon kept), as an item's is its 3.3.5 one.
-        /// A row that draws is never taken over. No ItemID: the entry's item is 0.
+        /// A row that draws is never taken over, unless RetailItemsPreferRetail: then it is when the retail row of its
+        /// id draws (a model or a body texture) and RetailItemsPreferRetailKeep does not name it; its icon stays the
+        /// row's as well. No ItemID: the entry's item is 0.
         uint32_t TagOfRetailDisplay(uint32_t display3)
         {
             if (!display3 || display3 >= kTagBase || !Ready())
@@ -239,8 +242,17 @@ namespace wxl_modern_m2::character::items
             e.display3 = display3;
             const bool retail = Tables().Display(display3, e.display);
             const bool have3 = Row3(static_cast<int32_t>(display3), row3);
+            // RetailItemsPreferRetail, read only for a 3.3.5 row that draws (off: nothing more is looked up).
+            retail_display::Prefer prefer;
+            if (g_config.preferRetail && have3 && retail && !retail_display::DrawsNothing(row3))
+            {
+                e.sections = TextureSections(Tables(), display3);
+                prefer.on = true;
+                prefer.retailDraws = e.display.modelRes[0] || e.display.modelRes[1] || e.sections;
+                prefer.kept = std::binary_search(g_config.preferRetailKeep.begin(), g_config.preferRetailKeep.end(), display3);
+            }
             const retail_display::Verdict verdict =
-                retail_display::Judge(have3 ? row3 : nullptr, have3 && retail && NamedByItem(display3), retail, g_config.iconOnlyRows);
+                retail_display::Judge(have3 ? row3 : nullptr, have3 && retail && NamedByItem(display3), retail, g_config.iconOnlyRows, prefer);
             if (!retail_display::Retail(verdict))
             {
                 g_tagOf[{0u, display3}] = 0;
@@ -249,9 +261,15 @@ namespace wxl_modern_m2::character::items
                     Tell(false, "display-kept", display3,
                          "display " + std::to_string(display3) + ": " + retail_display::Name(verdict) +
                              ", the retail ItemDisplayInfo of that id left: the client's (RetailItemsIconOnlyRows)");
+                // A row that draws, the retail one of its id left by RetailItemsPreferRetail: told too.
+                else if (verdict == retail_display::Verdict::Kept || verdict == retail_display::Verdict::RetailEmpty)
+                    Tell(false, "prefer-kept", display3,
+                         "display " + std::to_string(display3) + ": " + retail_display::Name(verdict) +
+                             ": the client's row (RetailItemsPreferRetail)");
                 return 0;
             }
-            e.sections = TextureSections(Tables(), display3);
+            if (!prefer.on)
+                e.sections = TextureSections(Tables(), display3);
             const uint32_t tag = kTagBase + static_cast<uint32_t>(g_entries.size());
             g_markers.push_back("wxl-retail-item-" + std::to_string(tag));
             e.marker = g_markers.back().c_str();
@@ -264,7 +282,9 @@ namespace wxl_modern_m2::character::items
                      ") drawn with the retail ItemDisplayInfo of that id (body sections " + std::to_string(e.sections) + " as a mask, models " +
                      std::to_string(e.display.modelRes[0]) + "/" + std::to_string(e.display.modelRes[1]) + " of ModelType " +
                      std::to_string(e.display.modelType[0]) + "/" + std::to_string(e.display.modelType[1]) + "), display id " + std::to_string(tag) +
-                     (verdict == retail_display::Verdict::IconOnly ? ", its icon the row's (RetailItemsIconOnlyRows)" : ""));
+                     (verdict == retail_display::Verdict::IconOnly ? ", its icon the row's (RetailItemsIconOnlyRows)"
+                      : verdict == retail_display::Verdict::Preferred ? ", over the client's drawing, its icon the row's (RetailItemsPreferRetail)"
+                                                                       : ""));
             return tag;
         }
 
@@ -305,11 +325,18 @@ namespace wxl_modern_m2::character::items
                 return TagOfRetailDisplay(display3);
             if (it->second.second)
             {
+                // RetailItemsPreferRetail: the retail row of its id, as for a display no item names (TagOfRetailDisplay
+                // decides, the keep list with it).
+                if (g_config.preferRetail)
+                    if (const uint32_t tag = TagOfRetailDisplay(display3))
+                        return tag;
                 Tell(false, "ambiguous", display3, "display " + std::to_string(display3) +
                                                        ": its items have different retail appearances, no ItemID here: its 3.3.5 appearance");
                 return 0;
             }
-            return Tag(it->second.first, display3);
+            const uint32_t tag = Tag(it->second.first, display3);
+            // RetailItemsPreferRetail: its item of no retail appearance in the deployed tables, the retail row of its id.
+            return tag || !g_config.preferRetail ? tag : TagOfRetailDisplay(display3);
         }
     }
 }

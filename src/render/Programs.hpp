@@ -98,6 +98,21 @@ namespace wxl_modern_m2::programs
     inline constexpr const char* kFirstSetTwiceVertex = "WxlModelDiffuse_T1_T1";
     bool FirstSetTwiceVertices();
 
+    /// A newer model's projected decal of three textures (render/DecalMasks.hpp): our pixel programs of the client's
+    /// projected effects with the decal's second texture and mask (programs/ModelPixel.hlsl, PROJ_MASK_*), by the effect
+    /// they stand in for.
+    enum class DecalMask : uint8_t
+    {
+        Mod,         ///< Projected_ModMod's (WxlProjectedMask_ModMod): the mask on the alpha
+        ModBlendAdd, ///< the same under blend 7 (WxlProjectedMask_ModMod_BlendAdd): the mask on the colour too
+        Add,         ///< Projected_ModAdd's, the Mod blend's (WxlProjectedMask_ModAdd): the colour white outside the mask
+    };
+
+    /// The effect of a decal mask with the client's projected vertex program (Shaders\Effects\Model2.wfx: `lit`
+    /// Diffuse_Proj_Proj, else Color_Proj_Proj) and its fixed-function pass, made once with its programs; null when the
+    /// device cannot have them (logged once: such decals then draw with the client's pass, their mask lost).
+    void* ProjectedMaskEffect(DecalMask mask, bool lit);
+
     /// The ground conform pass's programs (programs/GroundConform.hlsl), made by the pass on the Direct3D 9 device itself;
     /// null when it did not compile.
     inline constexpr const char* kGroundConformVertex = "WxlGroundConformVertex";

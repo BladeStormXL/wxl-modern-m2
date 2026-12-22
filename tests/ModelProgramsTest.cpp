@@ -4,7 +4,8 @@
 // whose sampler mask is its declarations, runs, and (given the client's own programs) gives the client's outputs
 // wherever its edge fade is off and the edge fade's alpha where it is on; the level cross-fade's pixel programs are the
 // client's combiners, colour, alpha and discard, in all 16 permutations, and keep the pixels the fade's rule gives their
-// level.
+// level; the projected decals' mask programs are the client's projected combiners where the mask is full, and draw
+// nothing where it is empty.
 //
 //   wxl-modern-m2-programs [<the client's Shaders folder>]   (77: no shader compiler, or no client programs given)
 
@@ -273,6 +274,7 @@ int main(int argc, char** argv)
         FirstSetTwice(stock);
         AddAlpha(stock);
         OpaqueAlpha(stock);
+        ProjectedMasks(stock);
     }
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures ? 1 : (stock.empty() ? 77 : 0);

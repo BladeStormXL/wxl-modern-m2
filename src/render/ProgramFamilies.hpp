@@ -17,7 +17,7 @@ namespace wxl_modern_m2::programs
     enum class Source : uint8_t
     {
         ModelFade,        ///< ModelFade.hlsl: the model vertex programs (KIND)
-        ModelPixel,       ///< ModelPixel.hlsl: the combiners (COMBINER, TWO, THREE, FADE, DEPTH, VIEW_AT)
+        ModelPixel,       ///< ModelPixel.hlsl: the combiners (COMBINER, TWO, THREE, FADE, DEPTH, VIEW_AT) and the decals' masks
         ParticleVertex,   ///< ParticleVertex.hlsl: the multi-texture particles and ribbons (RIBBON)
         ParticlePixel,    ///< ParticlePixel.hlsl: their combine of three textures
         GroundConform,    ///< GroundConform.hlsl: the ground conform pass (VERTEX)
@@ -31,13 +31,14 @@ namespace wxl_modern_m2::programs
         Test,    ///< compiled by the tests alone: the client's combiners without the fade, held to the client's own
     };
 
-    /// ModelPixel.hlsl's combiners (COMBINER), in its order: the client's 28, then retail's three the client lacks.
+    /// ModelPixel.hlsl's combiners (COMBINER), in its order: the client's 28, then retail's three the client lacks, then
+    /// the projected decals' masks (three textures, the client's projected effects with a third: render/DecalMasks.hpp).
     enum class Combiner : uint8_t
     {
         Opaque, Mod, Decal, Add, Mod2x, Fade, ModAdd, ModAddNA, ModMod, ModMod2x, ModMod2xNA, ModOpaque, Mod2xAdd,
         Mod2xMod2x, Mod2xOpaque, OpaqueAdd, OpaqueAddAlpha, OpaqueAddAlphaAlpha, OpaqueAddNA, OpaqueMod, OpaqueMod2x,
         OpaqueMod2xNA, OpaqueMod2xNAAlpha, OpaqueOpaque, AddAdd, AddMod, AddMod2x, AddOpaque, OpaqueMod2xNAAlphaAdd,
-        ModAddAlpha, OpaqueAlpha,
+        ModAddAlpha, OpaqueAlpha, ProjectedMaskMod, ProjectedMaskModBlendAdd, ProjectedMaskAdd,
     };
 
     struct Family

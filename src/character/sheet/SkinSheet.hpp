@@ -19,7 +19,9 @@
 // and the texture is the compositor's own (TextureCreate with its own callback): Lock does nothing, Latch hands the
 // composed sheet's CPU copy, Recreate keeps it (nothing composed again, no file read). The copy goes with the
 // component (FreeComponent 0x004F16C0). Nothing keeps a component's or a model's address past it: the compositor's
-// state is keyed by the component and dropped there, the worker's job owns copies of everything it reads.
+// state is keyed by the component and dropped there, the worker's job owns copies of everything it reads. Before each
+// request every body section's item textures are asked again (character/sheet/ArmourLayers.hpp): the client keeps
+// only the dirty sections' between two sheets, and a sheet composed whole needs them all.
 //
 // Every sheet but the active player's is shared (PlayerHdSheetShare, character/sheet/SheetCache.hpp): a component whose
 // composition request is one already composed, under way or idle shows that sheet's texture (a reference of it), and is

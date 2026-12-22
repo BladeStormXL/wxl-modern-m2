@@ -9,8 +9,9 @@
 // Particles: each state built, the emitter pointers zeroed, then each emitter built in the block by its kind and set
 // from its record: first keys, flags, material, texture, tracks, replacement colours of the source model, twinkle,
 // tumble, spin, wind, follow, spline and models. A newer particle reads its gravity, source height, blend, texture and
-// models (by FileDataID) through bind::. A record of a kind past 1..3 has no emitter: the write through it faults, as
-// in the client.
+// models (by FileDataID) through bind::. A record of kind 4 (retail's bone emitter) gets a plane emitter made a bone
+// emitter (BoneParticleEmitter.cpp). One of a kind past 1..4, which the client leaves without an emitter and then
+// writes through, gets a plane emitter, the first such record logged.
 
 #include "native/CM2Model_InitializeLoaded.hpp"
 
@@ -21,12 +22,12 @@
 #include "format/Records.hpp"
 #include "render/BlendModes.hpp"
 
+#include "wxl/Log.hpp"
+
+#include <atomic>
 #include <bit>
 #include <cstdint>
-#include <cstdlib>
 #include <cstring>
-
-#include <windows.h>
 
 namespace wxl_modern_m2::native::loaded
 {
@@ -185,12 +186,13 @@ namespace wxl_modern_m2::native::loaded
             std::memcpy(&to, &bits, sizeof to);
         }
 
-        /// The fault of the client's write through a missing emitter (its flags, at 0x134 from null).
-        [[noreturn]] void NoEmitter()
+        /// A record of a kind neither the client nor retail knows, built as a plane emitter: the first one logged.
+        void UnknownKind(const CM2Model* self, uint8_t kind)
         {
-            const ULONG_PTR info[2] = {1, 0x134}; // a write, at CParticleEmitter2::m_flags from null
-            RaiseException(EXCEPTION_ACCESS_VIOLATION, EXCEPTION_NONCONTINUABLE, 2, info);
-            std::abort();
+            static std::atomic<bool> told{false};
+            if (!told.exchange(true))
+                wxl::Log::Warn("models: {}: a particle emitter of unknown kind {} drawn as a plane emitter (logged once)",
+                               self->m_shared->m_fileName, unsigned{kind});
         }
 
         /// The emitter's setter in slot `slot` of its virtual table (thiscall, one float).
@@ -390,16 +392,14 @@ namespace wxl_modern_m2::native::loaded
         {
             M2Particle& p = format::ParticleAt(&d.m_particles, i);
             const uint8_t kind = p.m_emitterType;
-            CParticleEmitter2* e = nullptr;
-            if (const uint32_t size = EmitterSize(kind))
-            {
-                e = reinterpret_cast<CParticleEmitter2*>(base + used);
-                used += size;
-                (kind == kPlane ? stock::PlaneCtor : kind == kSphere ? stock::SphereCtor : stock::SplineCtor)(e, nullptr);
-            }
+            auto* e = reinterpret_cast<CParticleEmitter2*>(base + used);
+            used += EmitterSize(kind);
+            (kind == kSphere ? stock::SphereCtor : kind == kSpline ? stock::SplineCtor : stock::PlaneCtor)(e, nullptr);
+            if (kind == kBone)
+                MakeBoneEmitter(self, e, i);
+            else if (kind != kPlane && kind != kSphere && kind != kSpline)
+                UnknownKind(self, kind);
             self->m_particleEmitters[i] = e;
-            if (!e)
-                NoEmitter();
             e->m_flags &= ~0x1u;
             SetUp(self, e, p, i, kind);
         }

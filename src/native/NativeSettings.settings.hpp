@@ -15,6 +15,7 @@ struct wxl::SettingsTraits<::ModernM2NativeSettings>
         {"HitTestGuard", WXL_SETTING_KIND_BOOL, "The mouse's sphere test of the models (CM2Scene::SphereTestModels) leaves out a model whose shared data cannot\nanswer it (no sequences, its data unreadable or not an MD20 block), each one logged with what its shared model\nholds. Off: every model read as the client does, and such a model ends the game. Takes effect at once.", 0.0, -1.0, 0.0, "checkbox"},
         {"EmitterGuard", WXL_SETTING_KIND_BOOL, "A loaded model's particle found with no emitter (its instance block not what its shared data says) left out of\nthe animation and the draw, the first 16 logged with what the model and its shared model hold. Off: read as the\nclient does, and such a model ends the game (CParticleEmitter2::HasLiveParticles on null). Takes effect at once.", 0.0, -1.0, 0.0, "checkbox"},
         {"SplitPalettes", WXL_SETTING_KIND_BOOL, "Chunked models' skin sections with more bones than the device draws at once split at load into parts\nthat fit, drawn in turn. Off: such models are not loaded.", 0.0, -1.0, 0.0, "checkbox"},
+        {"ProjectedDecals", WXL_SETTING_KIND_INTEGER, "Newer models' projected decals (a batch of a model of version 274 whose second flags carry 0x2: ground decals,\npools, caustics, spell marks): 0 not drawn; 1 drawn as their quad, where it lies; 2 projected straight down onto\nthe terrain and map objects under them by the client's projected-texture pass (a decal of three textures drawn\nthere with our programs, its third texture the mask of its shape). Takes effect at once.", 0.0, 2.0, 1.0, "slider"},
         {"SkeletonParents", WXL_SETTING_KIND_BOOL, "A skeleton file's parent (SKPD) read with it, as shipped: the sequences the model's own skeleton does not hold\n(a mechagnome's holds its Stand, swims and emotes; its walk, run, jump and fights are the gnome's) become the\nmodel's too, played on the parent's keys; their events come from the model's PEDC chunk, their bounds from\nits PSBC. Off: such a model plays its own skeleton's sequences alone. Read at start.", 0.0, -1.0, 0.0, "checkbox"},
         {"SkeletonParentPivots", WXL_SETTING_KIND_NUMBER, "A parent skeleton is used only when every bone's pivot lies within this many yards of the parent's: the\nparent's keys turn the model's bones about the model's own pivots (the mechagnomes' lie within 1e-7 of the\ngnomes'; 5 helper bones of the upright orc's up to 0.17 from the orc's, 6 of the goblin skeleton's up to 0.07\nfrom the goblin's). Read at start.", 0.0, 2.0, 0.01, "slider"},
     };
@@ -26,7 +27,8 @@ struct wxl::SettingsTraits<::ModernM2NativeSettings>
         f(kInfos[2], s.HitTestGuard);
         f(kInfos[3], s.EmitterGuard);
         f(kInfos[4], s.SplitPalettes);
-        f(kInfos[5], s.SkeletonParents);
-        f(kInfos[6], s.SkeletonParentPivots);
+        f(kInfos[5], s.ProjectedDecals);
+        f(kInfos[6], s.SkeletonParents);
+        f(kInfos[7], s.SkeletonParentPivots);
     }
 };

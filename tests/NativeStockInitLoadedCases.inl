@@ -468,6 +468,113 @@
             Check(found, "a ribbon material of blend 7 takes blend::StateOf");
         }
 
+        // Emitter kinds the client lacks (Wow.exe gives them no emitter and faults): retail's bone emitter (4) and kinds
+        // no one knows (0, 9) each built as a plane emitter, packed by their own sizes; the bone one given the plane's
+        // table but for its particle maker, its owner and record index after the plane.
+        {
+            LoadedShape s;
+            s.particles = 6, s.bones = 1, s.kinds[0] = 4, s.kinds[1] = 9, s.kinds[2] = 0;
+            LoadedRig r(s);
+            const LoadedRun ours = RunLoaded(r, r.arena.Save(), fresh, true);
+            namespace ld = wxl_modern_m2::native::loaded;
+            bool built = ours.result == 1, planes = true, packed = true, bone = true;
+            uint32_t ctors = 0;
+            for (const std::string& line : ours.calls)
+                ctors += line.rfind("emitter 1 ", 0) == 0;
+            CParticleEmitter2* const* emitters = r.model->m_particleEmitters;
+            for (uint32_t i = 0; built && i < s.particles; ++i)
+            {
+                CParticleEmitter2* e = emitters[i];
+                built = e != nullptr;
+                if (!built)
+                    break;
+                if (i + 1 < s.particles)
+                    packed &= AddressOf(emitters[i + 1]) - AddressOf(e) == (i % 3 == 0 ? ld::kBoneSize : ld::kPlaneSize);
+                if (i % 3 != 0)
+                    planes &= e->vftable == g_loadedTable;
+                else
+                {
+                    const auto* extra = reinterpret_cast<const uint32_t*>(reinterpret_cast<const uint8_t*>(e) + ld::kPlaneSize);
+                    bone &= e->vftable != g_loadedTable && e->vftable[2] != g_loadedTable[2] && extra[0] == AddressOf(r.model) && extra[1] == i;
+                    for (uint32_t k : {0u, 1u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 10u})
+                        bone &= e->vftable[k] == g_loadedTable[k];
+                }
+            }
+            Check(built && ctors == s.particles, "kinds 4, 9 and 0: every particle given a plane emitter, none left null");
+            Check(packed, "kinds 4, 9 and 0: the bone emitter takes kBoneSize, the others a plane's");
+            Check(planes && bone, "kind 4: the plane's table but for slot 2, its owner and index after the plane; kinds 9 and 0: planes");
+
+            // Its particle maker: the plane's first (here a recorder that puts the particle at the emitter's origin), then
+            // the particle moved onto the bone of the model the owner is attached to, or the owner's own without one,
+            // in the emitter's space (local) or through its matrix.
+            namespace bg = wxl_modern_m2::render::particles::bones;
+            g_loadedTable[2] = reinterpret_cast<void*>(&LoadedCreate);
+            CParticleEmitter2* e = built ? emitters[0] : nullptr;
+            M2Particle& record = wxl_modern_m2::format::ParticleAt(&r.data->m_particles, 0);
+            record.m_position = {0.25f, -0.5f, 0.995f}, record.m_boneIndex = 0;
+            auto* ownBones = reinterpret_cast<M2CompBone*>(static_cast<uintptr_t>(r.data->m_bones.m_offset));
+            ownBones[0].m_pivot = {1.0f, 2.0f, 3.0f};
+            C44Matrix emitterBone{};
+            emitterBone.a0 = emitterBone.b1 = emitterBone.c2 = 2.0f, emitterBone.d3 = 1.0f;
+            emitterBone.d0 = 5.0f, emitterBone.d1 = -1.0f, emitterBone.d2 = 0.5f;
+            r.model->m_boneMatrices[0] = emitterBone;
+            r.model->m_fFlags |= 0x1;
+
+            // The parent: one bone, its pivot moved by its matrix, in the owner's scene.
+            M2Data* parentData = r.arena.New<M2Data>();
+            M2CompBone* parentBones = r.arena.New<M2CompBone>(1);
+            parentBones[0].m_parentIndex = bg::kNoParent, parentBones[0].m_pivot = {0.0f, 0.0f, 1.5f};
+            parentData->m_bones = {1, AddressOf(parentBones)};
+            CM2Shared* parentShared = r.arena.New<CM2Shared>();
+            parentShared->m_data = parentData;
+            CM2Model* parent = r.arena.New<CM2Model>();
+            C44Matrix* parentMatrix = r.arena.New<C44Matrix>(1);
+            parentMatrix->a0 = parentMatrix->b1 = parentMatrix->c2 = parentMatrix->d3 = 1.0f;
+            parentMatrix->d0 = 40.0f, parentMatrix->d1 = 50.0f, parentMatrix->d2 = 60.0f;
+            parent->m_fFlags = 0x1, parent->m_scene = r.model->m_scene, parent->m_shared = parentShared, parent->m_boneMatrices = parentMatrix;
+
+            C44Matrix through{};
+            through.a1 = 1.0f, through.b0 = -1.0f, through.c2 = 3.0f, through.d3 = 1.0f; // a turn and a stretch
+            through.d0 = 7.0f, through.d1 = 8.0f, through.d2 = 9.0f;
+            using Create = void(__fastcall*)(CParticleEmitter2*, void*, float*, float, const C44Matrix*);
+            auto make = [&](CM2Model* attachedTo, bool local) {
+                float particle[8] = {};
+                r.model->m_attachParent = attachedTo;
+                e->m_flags = local ? e->m_flags | 0x200u : e->m_flags & ~0x200u;
+                e->m_flags &= ~0x40000u; // no ground projection
+                reinterpret_cast<Create>(e->vftable[2])(e, nullptr, particle, 0.5f, &through);
+                return C3Vector{particle[1], particle[2], particle[3]};
+            };
+            auto expected = [&](const C3Vector& view, bool local) {
+                C3Vector at{};
+                bg::InEmitter(emitterBone, record.m_position, view, at);
+                if (local)
+                    return at;
+                const C3Vector turned = bg::Turn(through, at);
+                return C3Vector{through.d0 + turned.x, through.d1 + turned.y, through.d2 + turned.z};
+            };
+            auto near = [](const C3Vector& a, const C3Vector& b) {
+                return std::fabs(a.x - b.x) < 1e-3f && std::fabs(a.y - b.y) < 1e-3f && std::fabs(a.z - b.z) < 1e-3f;
+            };
+            const C3Vector parentJoint{40.0f, 50.0f, 61.5f};
+            const C3Vector ownJoint = bg::Apply(emitterBone, ownBones[0].m_pivot);
+            bool placed = e != nullptr;
+            if (placed)
+            {
+                placed &= near(make(parent, true), expected(parentJoint, true));
+                placed &= near(make(parent, false), expected(parentJoint, false));
+                placed &= near(make(nullptr, false), expected(ownJoint, false));
+                C44Matrix quarter{};
+                quarter.a1 = 1.0f, quarter.b0 = -1.0f, quarter.c2 = 1.0f, quarter.d3 = 1.0f;
+                const C3Vector turned = bg::Apply(quarter, expected(parentJoint, true));
+                const C3Vector inBone{turned.x + record.m_position.x, turned.y + record.m_position.y, turned.z + record.m_position.z};
+                placed &= near(bg::Apply(emitterBone, inBone), parentJoint); // the emitter's own matrix puts it back on the joint
+            }
+            r.model->m_attachParent = nullptr;
+            g_loadedTable[2] = nullptr;
+            Check(placed, "kind 4: a particle made by the plane, then moved onto the parent's bone, or the owner's own, in either space");
+        }
+
         for (const Native& n : kLoadedCallees)
             n.standIn ? stock::Stub(n.at, n.standIn) : stock::Unstub(n.at);
         LoadedImage{}.Restore(original);

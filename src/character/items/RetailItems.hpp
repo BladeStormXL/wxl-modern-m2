@@ -32,7 +32,9 @@
 //    appearance when they all have the same one (RetailItemsByDisplay);
 //  - an item of no retail appearance by its ItemID (one the client's Item.dbc lacks: a generated item)
 //    takes the retail ItemDisplayInfo of its display's id when the client has no row of it or its row draws nothing
-//    and no item of Item.dbc names it (character/items/RetailDisplayRule.hpp; RetailItemsIconOnlyRows);
+//    and no item of Item.dbc names it (character/items/RetailDisplayRule.hpp; RetailItemsIconOnlyRows); with
+//    RetailItemsPreferRetail, also when its row draws and the retail row of its id draws too, but for the ids of
+//    RetailItemsPreferRetailKeep;
 //  - GetRecord answers a tag with the item's 3.3.5 row (none: an empty one), its id the tag, its geoset groups the
 //    retail ones and its body textures a marker for each section the retail display paints: the client lays its
 //    layers out as for any item, and LoadItemComponentTexture loads the retail file there (the 3.3.5 one of that
@@ -73,6 +75,8 @@ namespace wxl_modern_m2::character::items
         uint32_t capesAnimations = 2; ///< RetailCapesAnimations: how such a cloak takes its character's animation
         bool ownTextures = true; ///< RetailItemsOwnTextures: an attached model of no object skin named, drawn with its own textures
         bool attachedParticleColor = true; ///< RetailItemsAttachedParticleColor: a collection's or 3D cloak's emitters 11 to 13 recoloured by its row
+        bool preferRetail = false; ///< RetailItemsPreferRetail: a display known alone whose 3.3.5 row draws, by the retail row of its id when it draws
+        std::vector<uint32_t> preferRetailKeep; ///< RetailItemsPreferRetailKeep: the ids that keep their 3.3.5 row then (sorted)
     };
     void Configure(const Config& config);
     bool On();

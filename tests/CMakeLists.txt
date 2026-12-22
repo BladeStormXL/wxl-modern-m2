@@ -44,6 +44,9 @@ wxl_add_unit_test(wxl-modern-m2-sheet-cache SOURCES SheetCacheTest.cpp "${src}/c
 # With WXL_SLOT_DIR (patch-deployment): the human man's eye colour under a blind eye (a slot of several layers).
 set_tests_properties(wxl-modern-m2-sheet-compose PROPERTIES ENVIRONMENT
     "WXL_SHEET_DIR=$ENV{WXL_SHEET_DIR};WXL_SHEET_OUT=$ENV{WXL_SHEET_OUT};WXL_SLOT_DIR=$ENV{WXL_SLOT_DIR};WXL_SHEET_MANIFEST=$ENV{WXL_SHEET_MANIFEST};WXL_SHEET_SIZE=$ENV{WXL_SHEET_SIZE}")
+# The armour layers a sheet holds after one item changes (a made-up component driven as the client drives one): every
+# worn item's, whatever section changed.
+wxl_add_unit_test(wxl-modern-m2-armour-layers SOURCES ArmourLayersTest.cpp INCLUDE "${src}")
 
 # A worn item's retail appearance without the client: the files picked for a wearer (race, sex, class, position), a
 # model's textures by type, a section's first material, the geosets past group 20, rows missing.
@@ -73,6 +76,9 @@ wxl_add_unit_test(wxl-modern-m2-light-attenuation SOURCES LightAttenuationTest.c
 # Any model's particle pools (render/particles/Budget.hpp), device-free: rounded up with a spare slot, a child's by its
 # parent's under the ceiling, the falloff lifted under one particle.
 wxl_add_unit_test(wxl-modern-m2-particle-budget SOURCES ParticleBudgetTest.cpp INCLUDE "${src}")
+# A bone emitter's particle place (render/particles/BoneGenerator.hpp), client-free: the affine inverse, a joint, a point
+# along a bone, the bones drawn, a point into the emitter's frame and back.
+wxl_add_unit_test(wxl-modern-m2-bone-generator SOURCES BoneGeneratorTest.cpp INCLUDE "${src}")
 
 # Every chunk and header array of every model file of a corpus has a named handler and fits its layout
 # (WXL_CORPUS_DIR, folders separated by ';'; skipped without).
@@ -225,6 +231,11 @@ wxl_add_unit_test(wxl-modern-m2-look-store SOURCES LookStoreTest.cpp "${src}/cha
 # merged sequences, tables, links, lookup, bounds and events, and what is refused.
 wxl_add_unit_test(wxl-modern-m2-skeleton-parent SOURCES SkeletonParentTest.cpp "${src}/bind/SkeletonParent.cpp"
                   "${src}/bind/SkeletonParentTracks.cpp" INCLUDE "${src}" LINK WarcraftXL::sdk)
+
+# A newer model's streamed sequences that no key file names (bind/Skeleton.hpp), device-free, on made-up arrays: which
+# hold keys, and those that hold none marked as held, an alias with its source.
+wxl_add_unit_test(wxl-modern-m2-streamed-sequences SOURCES StreamedSequencesTest.cpp "${src}/bind/Skeleton.cpp" INCLUDE "${src}"
+                  LINK WarcraftXL::sdk)
 
 # A character's skinned model's bones as its character's (by name, nearest pivot, nearest named ancestor) and the
 # matrices copied, device-free, on made-up bones.

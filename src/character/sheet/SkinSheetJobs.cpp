@@ -7,6 +7,7 @@
 
 #include "bind/FileNames.hpp"
 #include "character/looks/CharacterGeosets.hpp"
+#include "character/sheet/ArmourLayers.hpp"
 #include "character/sheet/SheetCache.hpp"
 #include "character/sheet/SheetCompose.hpp"
 #include "character/sheet/SheetRecipe.hpp"
@@ -91,19 +92,6 @@ namespace wxl_modern_m2::character::skin
                     if (const sheet::Rect r = layout.Of(type); !r.Empty())
                         out.push_back(Scaled(r, div));
             return out;
-        }
-
-        /// The client's armour layers of a section, as its RenderPrepAU..FO paste them (0x004F09D0..0x004F0E40): the
-        /// layers [first, last) of m_layerMask; the legs' range narrowed by the component's flag 0x20.
-        void LayerRange(uint32_t section, uint32_t flags, uint32_t& first, uint32_t& last)
-        {
-            const bool f20 = (flags & 0x20) != 0;
-            static constexpr uint32_t kLast[8] = {2, 7, 1, 5, 7, 3, 6, 1};
-            first = 0, last = kLast[section];
-            if (section == 5)
-                first = f20 ? 1 : 0, last = f20 ? 2 : 3;
-            else if (section == 6)
-                first = f20 ? 1 : 0, last = f20 ? 4 : 6;
         }
 
         /// A texture cache entry's BLP bytes (CACHEENTRY: async object +0x18, data +0xAC,
@@ -217,40 +205,33 @@ namespace wxl_modern_m2::character::skin
                                std::to_string(layer.blendMode) + ")";
             }
 
-            // The client's armour, section by section (types 0 to 7 the client's sections; the faces have none).
-            for (uint32_t section = 0; section < 8; ++section)
-            {
+            // The client's armour, section by section (types 0 to 7 the client's sections; the faces have none): every
+            // section's, its textures asked again before (Ask, sheet::LoadEveryBodySection).
+            sheet::ForEachArmourLayer(c, [&](uint32_t section, const uint8_t* entry) {
                 const sheet::Rect rect = Scaled(layout.Of(section), div);
                 if (rect.Empty())
-                    continue;
-                uint32_t first = 0, last = 0;
-                LayerRange(section, c.Flags(), first, last);
-                for (uint32_t l = first; l < last; ++l)
-                    if ((c.LayerMask(section) >> l) & 1)
+                    return;
+                const std::string name = CacheEntryName(entry);
+                if (hostCompose && !name.empty())
+                {
+                    key += 'I' + name;
+                    KeyRect(key, rect);
+                    recipeBuilder.AddLayer(1, 0, rect, name);
+                    ++job->stats.items;
+                }
+                else if (std::vector<uint8_t> bytes = CacheEntryBytes(entry); !bytes.empty())
+                {
+                    key += 'I' + (name.empty() ? '#' + std::to_string(Fnv(bytes)) : name) + '|' + std::to_string(bytes.size());
+                    KeyRect(key, rect);
+                    if (hostCompose)
                     {
-                        const uint8_t* entry = c.LayerTex(section, l);
-                        const std::string name = CacheEntryName(entry);
-                        if (hostCompose && !name.empty())
-                        {
-                            key += 'I' + name;
-                            KeyRect(key, rect);
-                            recipeBuilder.AddLayer(1, 0, rect, name);
-                            ++job->stats.items;
-                        }
-                        else if (std::vector<uint8_t> bytes = CacheEntryBytes(entry); !bytes.empty())
-                        {
-                            key += 'I' + (name.empty() ? '#' + std::to_string(Fnv(bytes)) : name) + '|' + std::to_string(bytes.size());
-                            KeyRect(key, rect);
-                            if (hostCompose)
-                            {
-                                recipeBuilder.AddLayer(1, 0, rect, {}, bytes.data(), bytes.size());
-                                ++job->stats.items;
-                            }
-                            else
-                                rq.items.push_back({std::move(bytes), rect});
-                        }
+                        recipeBuilder.AddLayer(1, 0, rect, {}, bytes.data(), bytes.size());
+                        ++job->stats.items;
                     }
-            }
+                    else
+                        rq.items.push_back({std::move(bytes), rect});
+                }
+            });
             // A later source's armour (the retail items), over the client's.
             if (g_armour)
             {
@@ -336,6 +317,11 @@ namespace wxl_modern_m2::character::skin
         {
             if (!s.waiting)
                 s.asked = std::chrono::steady_clock::now(), s.waiting = true;
+            // Every worn item's texture, not the dirty sections' alone: the client let them all go after the last sheet
+            // (DestroyRenderTextures) and reloads only what changed (ArmourLayers.hpp). Still reading: asked again at the
+            // next Update.
+            if (!sheet::LoadEveryBodySection(c.Dirty(), [&] { return (stock::ItemsLoaded(c.p, nullptr, 0) & 0xFF) != 0; }))
+                return true;
             const bool share = Shares(c);
             std::shared_ptr<Job> job;
             std::string key;

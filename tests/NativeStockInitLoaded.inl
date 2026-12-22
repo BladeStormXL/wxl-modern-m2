@@ -146,6 +146,13 @@
     }
     template <int Slot>
     void __fastcall LoadedVirtual(CParticleEmitter2* e, void*, float v) { LoadedCall("virtual", e, {uint32_t(Slot), Bits(v)}); }
+    /// The plane's particle maker (slot 2), as a plane of no width makes it: at the emitter's origin, in its space.
+    void __fastcall LoadedCreate(CParticleEmitter2* e, void*, float* particle, float time, const C44Matrix* t)
+    {
+        LoadedCall("create", e, {Bits(time)});
+        const bool local = e->m_flags & 0x200; // kept in the emitter's space: not through its matrix
+        particle[1] = local ? 0.0f : t->d0, particle[2] = local ? 0.0f : t->d1, particle[3] = local ? 0.0f : t->d2;
+    }
     void __fastcall LoadedZsource(CParticleEmitter2* e, void*, float v) { LoadedCall("zsource", e, {Bits(v)}); }
     void __fastcall LoadedStyle(CParticleEmitter2* e, void*, uint32_t a, uint32_t b, float c, uint32_t d) { LoadedCall("style", e, {a, b, Bits(c), d, e->m_flags}); }
     void __fastcall LoadedDimensions(CParticleEmitter2* e, void*, uint32_t a, uint32_t b) { LoadedCall("dimensions", e, {a, b}); }

@@ -22,8 +22,18 @@ namespace wxl_modern_m2::native
 {
     namespace
     {
-        // Newer models' projected decals: projected onto the world under them.
-        constexpr int kProjectedDecals = 2;
+        /// ProjectedDecals as the switch holds it: 0 to 2.
+        uint8_t DecalMode(int v) { return static_cast<uint8_t>(v < 0 ? 0 : v > 2 ? 2 : v); }
+
+        void TellDecals()
+        {
+            const uint8_t mode = bind::g_switches.projectedDecals;
+            wxl::Log::Info("models: newer models' projected decals {} (ProjectedDecals {})",
+                           mode == 0   ? "not drawn"
+                           : mode == 1 ? "drawn as their quad, where it lies"
+                                       : "projected straight down onto the terrain and map objects under them by the client's projected-texture pass",
+                           mode);
+        }
 
         template <class H, class F>
         bool Replace(H& hook, const char* name, uintptr_t address, F* with)
@@ -87,7 +97,8 @@ namespace wxl_modern_m2::native
     bool Install(const ModernM2NativeSettings& s)
     {
         namespace off = wxl::offsets;
-        bind::g_switches.projectedDecals = static_cast<uint8_t>(kProjectedDecals);
+        bind::g_switches.projectedDecals = DecalMode(s.ProjectedDecals);
+        TellDecals();
         bind::g_switches.emitterGuard = s.EmitterGuard;
         bind::SetHiddenModels(s.HideModels.c_str());
         bind::g_switches.splitPalettes = s.SplitPalettes;
@@ -165,6 +176,11 @@ namespace wxl_modern_m2::native
         {
             bind::g_switches.emitterGuard = s.EmitterGuard;
             wxl::Log::Info("models: particles without an emitter {}", s.EmitterGuard ? "left out and logged (EmitterGuard)" : "read as the client does");
+        }
+        if (bind::g_switches.projectedDecals != DecalMode(s.ProjectedDecals))
+        {
+            bind::g_switches.projectedDecals = DecalMode(s.ProjectedDecals);
+            TellDecals();
         }
         static std::string s_hidden;
         if (s_hidden != s.HideModels)

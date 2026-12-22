@@ -188,6 +188,18 @@ struct WXL_SETTINGS("ModernM2") ModernM2CharacterSettings
     /// it: in the world (armour and weapons), on the selection screen and in the dressing room. The icon stays the
     /// row's. A row that draws is never taken over. Off: such a row draws nothing. Read at start.
     WXL_SETTING() bool RetailItemsIconOnlyRows = true;
+    /// With RetailItems, a display known by its id alone (a mirror image, a dressed NPC's items, an NPC's weapon or a
+    /// player's item of no retail appearance by its ItemID, a glue screen's display no item of Item.dbc names alone)
+    /// whose 3.3.5 row draws is drawn with the retail ItemDisplayInfo of the same id when the deployed retail row draws
+    /// too (a model or a body texture), but for the ids of RetailItemsPreferRetailKeep. The two tables' ids name the
+    /// same item almost always (31 510 of the 31 597 rows that draw in both). The icon stays the 3.3.5 row's, and a
+    /// retail row that draws nothing (an icon, geosets alone) takes nothing. Off: a row that draws is never taken
+    /// over. Read at start.
+    WXL_SETTING() bool RetailItemsPreferRetail = false;
+    /// With RetailItemsPreferRetail, the display ids that keep their 3.3.5 row (decimal numbers separated by spaces or
+    /// commas): those whose retail row of the same id names other files, counted
+    /// over the client's ItemDisplayInfo.dbc and the complete 12.1.7 tables. Empty: none. Read at start.
+    WXL_SETTING() std::string RetailItemsPreferRetailKeep = "";
     /// With RetailItems, a retail appearance's glow and particle colour are its retail row's: the retail
     /// ItemDisplayInfo's ItemVisual and ParticleColorID, each only when the client's table (ItemVisuals, ParticleColor)
     /// has its row (an unknown particle colour paints every emitter green). A display drawn by the retail row of its id

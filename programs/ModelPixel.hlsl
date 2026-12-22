@@ -8,7 +8,7 @@
 //   COMBINER   the client's combiner (the table below)
 //   TWO        1 when it reads a second texture (TEXCOORD1, sampler 1)
 //   THREE      1 when it reads a third texture (sampler 2, at the first texture's coordinates): a newer model's effect
-//              3 (OPAQUE_MOD2XNA_ALPHA_ADD), not one of the client's combiners
+//              3 (OPAQUE_MOD2XNA_ALPHA_ADD) or a projected decal's mask (PROJ_MASK_*), not one of the client's combiners
 //   FADE       1 for the programs drawn during a fade (they test the fade row), 0 for the tests' copies of the client's
 //   MODE (0-3), PCF, ALPHATEST: the pixel permutation, as the client's: its shadow value + 4 PCF + 8 alpha test
 //   DEPTH      1 for the depth fade's programs (src/render/DepthFade.cpp, built with FADE 1 too: a row of zeros keeps
@@ -18,8 +18,9 @@
 //              coordinates, 2 after two (the client's vertex programs of shadow 1 and 2 write it after their coordinates)
 //
 // Rows (the client's): c2 the fog colour and the alpha reference, c3 the shadow's far plane, c4 its normal fade, c5-c12
-// the shadow taps' offsets. Samplers: s0, s1 the batch's textures, s2 the third (THREE), s4-s7 the shadow maps. Every
-// form below but the last is the client's program read from its bytecode (fxc /dumpbin of permutation 0; the shadow
+// the shadow taps' offsets. Samplers: s0, s1 the batch's textures, s2 the third (THREE), s3 a projected decal's second
+// texture (PROJ_MASK_*), s4-s7 the shadow maps. Every form below but retail's and the decals' masks is the client's
+// program read from its bytecode (fxc /dumpbin of permutation 0; the shadow
 // and alpha-test permutations add the same code to each): `t0`, `t1` the textures, `v` the vertex colour (its colour
 // the light, times the shadow).
 //
@@ -41,6 +42,17 @@
 // client's fallback Mod_Mod on Diffuse_T1_T2, its second texture read at a second coordinate set the files leave at
 // zero (knife_1h_stratholme_d_03.m2, all black). The 3.3.5 file of that knife draws the same two textures
 // as two batches on the first set, the first opaque, the second alpha-blended over it: that lerp.
+//
+// PROJ_MASK_MOD, PROJ_MASK_MOD_BLENDADD and PROJ_MASK_ADD are a newer model's projected decal of three textures
+// (src/render/DecalMasks.cpp), drawn by the client's projected-texture pass with its vertex programs (Diffuse_Proj_Proj,
+// Color_Proj_Proj: the first coordinates straight down onto the decal's region, the second its height). The client's
+// Combiners_Mod_Mod (Projected_ModMod) and Combiners_Mod_Add (Projected_ModAdd, under the Mod blend) read the first
+// texture and, at s1 on the second coordinates, the client's depth gradient; these read besides the decal's second
+// texture (s3) and its mask (s2, its alpha the shape) at the first coordinates, the mask clamped: colour t0 * t3 under
+// the vertex colour and the gradient as the client's, alpha t0.a * t3.a likewise, then the alpha times the mask. Under
+// blend 7 (One, InvSrcAlpha: the colour added whole) the colour times the mask too (BLENDADD); under the Mod blend the
+// colour goes to white, the blend's neutral, where the mask is 0. Not confirmed against retail's own program
+// (pixel\proj_*, not read).
 #ifndef THREE
 #define THREE 0
 #endif
@@ -91,6 +103,9 @@
 #define OPAQUE_MOD2XNA_ALPHA_ADD 28
 #define MOD_ADDALPHA 29
 #define OPAQUE_ALPHA 30
+#define PROJ_MASK_MOD 31
+#define PROJ_MASK_MOD_BLENDADD 32
+#define PROJ_MASK_ADD 33
 
 float4 FogColor : register(c2);
 float4 FarPlane : register(c3);
@@ -121,6 +136,9 @@ sampler2D Texture1 : register(s1);
 #endif
 #if THREE
 sampler2D Texture2 : register(s2);
+#endif
+#if COMBINER >= PROJ_MASK_MOD
+sampler2D Texture3 : register(s3);
 #endif
 #if MODE
 sampler2D Shadow0 : register(s4);
@@ -300,7 +318,11 @@ float4 main(Input i
 #if TWO
     float4 t1 = tex2D(Texture1, i.t1.xy);
 #endif
-#if THREE
+#if COMBINER >= PROJ_MASK_MOD
+    // A projected decal: its mask clamped to the region, its second texture, both at the first coordinates.
+    float4 t2 = tex2D(Texture2, saturate(i.t0.xy));
+    float4 t3 = tex2D(Texture3, i.t0.xy);
+#elif THREE
     float4 t2 = tex2D(Texture2, i.t0.xy);
 #endif
     float3 v = i.diffuse.rgb;
@@ -374,6 +396,14 @@ float4 main(Input i
     c = float4((t0.rgb + t1.rgb * t1.a) * v, t0.a * a);
 #elif COMBINER == OPAQUE_ALPHA
     c = float4(lerp(t0.rgb, t1.rgb, t1.a) * v, a);
+#elif COMBINER == PROJ_MASK_MOD || COMBINER == PROJ_MASK_MOD_BLENDADD
+    c = float4(t0.rgb * t3.rgb * t1.rgb * v, t0.a * t3.a * a * t1.a * t2.a);
+#if COMBINER == PROJ_MASK_MOD_BLENDADD
+    c.rgb *= t2.a;
+#endif
+#elif COMBINER == PROJ_MASK_ADD
+    c = float4(v * t0.rgb * t3.rgb + t1.rgb, a * t0.a * t3.a + t1.a);
+    c = float4(lerp(1.0, c.rgb, t2.a), c.a * t2.a);
 #endif
 
 #if ALPHATEST

@@ -39,6 +39,7 @@
 #include "render/LightAttenuation.hpp"
 #include "render/Programs.hpp"
 #include "render/BlendModes.hpp"
+#include "render/particles/BoneGenerator.hpp"
 #include "SplitCheck.hpp"
 #include "wxl/abi/Fdid.h"
 #include "wxl/corpus/Corpus.hpp"

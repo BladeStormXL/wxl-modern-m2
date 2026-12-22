@@ -18,15 +18,25 @@
 //  - no 3.3.5 row: the retail one (the imported items);
 //  - a 3.3.5 row that draws nothing (its two model names, two model textures and eight body textures empty) and that no
 //    item of Item.dbc names: the retail one too (RetailItemsIconOnlyRows). From a script over the deployed
-//    patch-data tables and patch-db's itemdisplayinfo.db2 (18 697 rows): of the 57 997 rows before those added, 7 594
+//    3.3.5 tables and the deployed retail itemdisplayinfo.db2 (18 697 rows): of the 57 997 rows before those added, 7 594
 //    draw nothing, none of them at an id the deployed retail table has, and 5 321 of them are named by an item of Item.dbc
 //    (rings, trinkets...): a later export that adds such an id leaves those alone. The 6 797 added rows all draw
 //    nothing, no item of Item.dbc names them, and 1 067 of them are at an id the deployed retail table has;
-//  - a 3.3.5 row that draws: its own, always.
+//  - a 3.3.5 row that draws: its own, unless RetailItemsPreferRetail (below).
+// RetailItemsPreferRetail (off by default): a 3.3.5 row that draws gives way to the retail row of its id when that row
+// draws too (a model, or a body texture: ItemDisplayInfoMaterialRes), except the ids of RetailItemsPreferRetailKeep.
+// The display ids of both tables name the same item almost always: from a script over the client's deployed
+// ItemDisplayInfo.dbc and the complete 12.1.7 tables, of the 31 597
+// rows that draw and have a retail row of their id, 87 name other files (73 retail rows of nothing, 11 of geosets
+// alone, 3 other textures: 302, 3153, 53807): the keep list. A retail row that draws nothing (an icon, geosets alone)
+// never takes a row that draws: the icon and the drawing stay the client's. Who asks: the same callers as above (a
+// display known alone: mirror images and dressed NPCs through AddItem(slot, display id), an NPC's weapon of no retail
+// appearance by its ItemID, a player's item of none, the glue screens' displays no item of Item.dbc names).
 
 #pragma once
 
 #include <cstdint>
+#include <vector>
 
 namespace wxl_modern_m2::character::items::retail_display
 {
@@ -42,14 +52,29 @@ namespace wxl_modern_m2::character::items::retail_display
         Drawn,         ///< a 3.3.5 row that draws: its own
         NamedByItem,   ///< a 3.3.5 row that draws nothing but an item of Item.dbc names: its own
         IconOnlyOff,   ///< a 3.3.5 row that draws nothing, RetailItemsIconOnlyRows off: its own
+        Preferred,     ///< a 3.3.5 row that draws, the retail row drawing too, RetailItemsPreferRetail: the retail one
+        Kept,          ///< as Preferred, but its id in RetailItemsPreferRetailKeep: its own
+        RetailEmpty,   ///< a 3.3.5 row that draws, RetailItemsPreferRetail, the retail row drawing nothing: its own
+    };
+
+    /// RetailItemsPreferRetail for one display: `on` the setting, `retailDraws` whether the retail row of its id names
+    /// a model or a body texture, `kept` whether its id is in RetailItemsPreferRetailKeep.
+    struct Prefer
+    {
+        bool on = false, retailDraws = false, kept = false;
     };
 
     /// The verdict on a display: `record` its 3.3.5 row (null: none), `namedByItem` whether an item of Item.dbc names
-    /// it, `retail` whether the retail table has a row of its id, `iconOnlyRows` RetailItemsIconOnlyRows.
-    Verdict Judge(const uint8_t* record, bool namedByItem, bool retail, bool iconOnlyRows);
+    /// it, `retail` whether the retail table has a row of its id, `iconOnlyRows` RetailItemsIconOnlyRows, `prefer`
+    /// RetailItemsPreferRetail (read only for a 3.3.5 row that draws; off: Drawn, as before the setting).
+    Verdict Judge(const uint8_t* record, bool namedByItem, bool retail, bool iconOnlyRows, const Prefer& prefer = {});
 
     /// Whether a verdict draws the retail row.
-    inline bool Retail(Verdict v) { return v == Verdict::Absent || v == Verdict::IconOnly; }
+    inline bool Retail(Verdict v) { return v == Verdict::Absent || v == Verdict::IconOnly || v == Verdict::Preferred; }
+
+    /// RetailItemsPreferRetailKeep's ids: decimal numbers separated by anything else (spaces, commas, new lines),
+    /// sorted, each once; 0 and numbers past 32 bits left out.
+    std::vector<uint32_t> ParseIds(const char* text);
 
     const char* Name(Verdict v);
 
