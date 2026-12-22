@@ -99,7 +99,7 @@ struct WXL_SETTINGS("ModernM2") ModernM2RenderSettings
     /// set, as the first (our vertex program WxlModelDiffuse_T1_T1), with the client's program they stand in for. Off:
     /// their stand-in's Diffuse_T1_T2, as before: the second texture read at a second set the files leave at zero, its
     /// corner's colour over the whole batch; a glow map's grey corner, added after the light, washed the batch out near
-    /// white (Kul Tiras signposts, signpost01glow 0.47; the warden's judgement pool at Quillgrave, moonglow 0.46). The
+    /// white (Kul Tiras signposts, signpost01glow 0.47; a pool whose glow map is moonglow, 0.46). The
     /// second texture's weight (retail's _Wgt, cb0[24].y, a flicker on these lamps) stays 1 (not confirmed). Read when
     /// a model loads.
     WXL_SETTING() bool FirstSetEffects = true;

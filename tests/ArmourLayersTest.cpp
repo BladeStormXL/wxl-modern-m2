@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The armour layers of a retail skin sheet (character/sheet/ArmourLayers.hpp), client-free: a made-up component driven
 // as the client drives one (UpdateItemDisplay, FreeSectionTexture, ItemsLoaded, DestroyRenderTextures), and the layers a
-// sheet composed after one item changes. The owner's case: a draenei in plate takes off the gloves, puts them back,
+// sheet composed after one item changes. The case: a draenei in plate takes off the gloves, puts them back,
 // then takes off and puts back the chest; every worn item stays on the sheet.
 
 #include "Check.hpp"

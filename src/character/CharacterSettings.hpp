@@ -197,8 +197,8 @@ struct WXL_SETTINGS("ModernM2") ModernM2CharacterSettings
     /// over. Read at start.
     WXL_SETTING() bool RetailItemsPreferRetail = false;
     /// With RetailItemsPreferRetail, the display ids that keep their 3.3.5 row (decimal numbers separated by spaces or
-    /// commas): those whose retail row of the same id names other files, computed
-    /// by BladeStorm over the client's ItemDisplayInfo.dbc and the complete 12.1.7 tables. Empty: none. Read at start.
+    /// commas): those whose retail row of the same id names other files, counted
+    /// over the client's ItemDisplayInfo.dbc and the complete 12.1.7 tables. Empty: none. Read at start.
     WXL_SETTING() std::string RetailItemsPreferRetailKeep = "";
     /// With RetailItems, a retail appearance's glow and particle colour are its retail row's: the retail
     /// ItemDisplayInfo's ItemVisual and ParticleColorID, each only when the client's table (ItemVisuals, ParticleColor)

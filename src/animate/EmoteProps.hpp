@@ -40,9 +40,9 @@ namespace wxl_modern_m2::animate::props
     /// emote's own retail Emotes row names (`own`) plays its animation, as retail plays it: its SpellVisualAnim's
     /// LoopAnimID (retail's id, past 505 kept by RetailAnimIds), with EmotePropsKitAnims, when the unit's model has that
     /// sequence (else the client would fall back to Stand). A role table's kit never: it is chosen for its model, its
-    /// animation is the spell's it comes from (16419's AnimKit 823 sits the drunks on a high chair, 46964's AnimKit 6635
-    /// makes the fisher jump). An AnimKit (retail's segments) is not played: the client has none, and its first segment
-    /// is often a start (AnimKit 3179 of the reading kit: 518, then 520 the emote's own).
+    /// animation is the spell's it comes from (16419's AnimKit 823 sits a drinking unit on a high chair, 46964's AnimKit
+    /// 6635 makes a fishing one jump). An AnimKit (retail's segments) is not played: the client has none, and its first
+    /// segment is often a start (AnimKit 3179 of the reading kit: 518, then 520 the emote's own).
     constexpr int32_t KitLoop(bool own, bool kitAnims, int32_t loop, bool modelHas)
     {
         return own && kitAnims && loop >= 0 && modelHas ? loop : -1;
@@ -58,22 +58,22 @@ namespace wxl_modern_m2::animate::props
     };
 
     /// The role table, emote by emote: the object each role holds in retail, a retail kit that attaches it, for the
-    /// emotes extras use. No animation is shared to pick a kit: the generic animations (63 handling, 136 work, 61
-    /// eating) serve emotes of very different props (873 skinning with a knife, 1050 herbalism with a scythe). The kits
-    /// and their models are proven (spellvisualkit*.db2 12.1.7); which kit stands for a role is chosen (GUESSED),
-    /// sourced by the spell named. An emote absent here and without a kit of its own gets nothing.
+    /// state emotes of working and idle units. No animation is shared to pick a kit: the generic animations (63
+    /// handling, 136 work, 61 eating) serve emotes of very different props (873 skinning with a knife, 1050 herbalism
+    /// with a scythe). The kits and their models are proven (spellvisualkit*.db2 12.1.7); which kit stands for a role
+    /// is chosen (GUESSED), sourced by the spell named. An emote absent here and without a kit of its own gets nothing.
     inline constexpr RoleKit kRoleKits[] = {
-        // Reading (the absorbed reader: STATE_USESTANDING, sitting): retail's reading kit of 483 STATE_READ.
+        // Reading a scroll (STATE_USESTANDING, standing or sitting): retail's reading kit of 483 STATE_READ.
         {69, 29521, "a scroll (player_scroll_animated, attachment 22)", "emote 483 STATE_READ"},
-        // Forge and work (the forge hand; the farmhands share the emote).
+        // Hammering at a forge and working (STATE_WORK: one emote for both).
         {173, 37129, "a hammer (humanhammer01, attachment 1)", "spell 148670 Hammer Hold Aura"},
-        // Mining (the quarry digger).
+        // Mining with a pick.
         {233, 97615, "a mining pick (miningpick_spellobject, attachment 1)", "spell 269870 Cosmetic - Vulpera Mining"},
-        // Chopping wood (234, the woodcutter): none. Kit 245827's lumber axe is a world doodad (6hu_lumbermill_lumberaxe01:
-        // centred on its origin, its handle along Z, where a held tool's runs along X from the grip: humanhammer01,
-        // axe_1h_herbalism_b_01), no retail spell plays it, and the woodcutter holds the server's axe (two axes, one
+        // Chopping wood (234): none. Kit 245827's lumber axe is a world doodad (6hu_lumbermill_lumberaxe01: centred on
+        // its origin, its handle along Z, where a held tool's runs along X from the grip: humanhammer01,
+        // axe_1h_herbalism_b_01), no retail spell plays it, and a unit the server gives an axe would hold two (one
         // through the arm).
-        // Drinking (the tavern regular, who sits and drinks; the drunks; the sipping patron's one-shots 765 and 742).
+        // Drinking from a mug (sitting and drinking, the drunk states, the one-shot sips 765 and 742).
         {418, 16419, "a foaming mug (mugfoam01, attachment 22)", "spell 82951 AoBB: Drunken Singing Worgen Pirate"},
         {751, 16419, "a foaming mug (mugfoam01, attachment 22)", "spell 82951 AoBB: Drunken Singing Worgen Pirate"},
         {765, 16419, "a foaming mug (mugfoam01, attachment 22)", "spell 82951 AoBB: Drunken Singing Worgen Pirate"},
@@ -83,21 +83,22 @@ namespace wxl_modern_m2::animate::props
         // Scrubbing the floor: the 8.0 series of the Boralus animations.
         {722, 84023, "a scrubbing brush and bubbles (8hu_kultiras_scrubbingbrushmedium01, attachments 22 and 1)",
          "spell 244868 Scrubbing Floor (w/ brush + bubbles)"},
-        // Serving at the counter (the barmaid).
+        // Serving a tray of drinks.
         {1058, 100915, "a tray of cups (plattergoldornate01, be_cup01, goblincup_01, attachment 22)", "spell 275437 Carry Drink Tray"},
-        // Offering one's wares (the peddler: "a treasure map!"): retail's kit made for the offer loop, its animation
+        // Offering a scroll held out: retail's kit made for the offer loop, its animation
         // 1784 STATE_OFFER_LOOP's own, the scroll on attachment 22 as retail holds it out. Not 17867 (Holding Loot): a
         // tauren sack doodad standing on its base (Z 0 to 1.2), on the weapon grip 1 with no rotation, no animation.
         {1071, 216802, "a deed scroll (10dg_dragon_scroll01, attachment 22)",
          "spell 468171 Hand Over Gallagio Deed (its kit's animation 1784, the offer loop)"},
-        // Digging (the ditch digger): retail's own 1024 kit shows an item in hand (procedure 17), which the client
+        // Digging with a shovel: retail's own 1024 kit shows an item in hand (procedure 17), which the client
         // cannot; the one kit of STATE_SHOVEL's animation 1772 that attaches a shovel.
         {1024, 195879, "a shovel (11ea_earthen_shovel01, attachment 1)", "spell 439144 Earthen - Shovel"},
         {1083, 195879, "a shovel (11ea_earthen_shovel01, attachment 1)", "spell 439144 Earthen - Shovel"},
-        // Hammering boards (the carpenter): 887's own kit, the same emote with its sound.
+        // Hammering a nail into boards: 887's own kit, the same emote with its sound.
         {728, 87008, "a hammer and a nail (8hu_kultiras_hammermedium01, nailmedium01, attachments 22 and 21)",
          "emote 887 STATE_WAHAMMERLOOP"},
-        // The Boralus carrying animations: retail's "8.0 ... New Anim" spells (state kits).
+        // Carrying a crate, a barrel or a sack, pushing a wheelbarrow (the Boralus carrying animations): retail's
+        // "8.0 ... New Anim" spells (state kits).
         {900, 84024, "a crate (8hu_kultiras_crate01, attachment 22, scale 0.5)", "spell 244874 8.0 Carry Crate New Anim"},
         {908, 84020, "a barrel (8hu_kultiras_barrel01, attachment 22, scale 0.6)", "spell 244863 8.0 Carry Barrel New Anim"},
         {909, 84020, "a barrel (8hu_kultiras_barrel01, attachment 22, scale 0.6)", "spell 244863 8.0 Carry Barrel New Anim"},

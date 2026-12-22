@@ -88,8 +88,8 @@ namespace wxl_modern_m2::format
     /// Opaque_AddAlpha_Wgt, 14 Mod_AddAlpha_Wgt, 29 Illum), drawn with our vertex program of retail's (FirstSetEffects)
     /// in place of the stand-in's Diffuse_T1_T2: the files leave the second set at zero for such batches, so the
     /// stand-in read the second texture at its corner, one colour over the whole batch. The glow maps' corner is often
-    /// grey (signpost01glow 0.47, the warden pool's moonglow 0.46): added after the light by Opaque_AddAlpha, the batch
-    /// drew washed out, near white (Kul Tiras signposts and the warden's pool at Quillgrave). Effects 6 and
+    /// grey (signpost01glow 0.47, moonglow 0.46): added after the light by Opaque_AddAlpha, the batch
+    /// drew washed out, near white (Kul Tiras signposts, a pool whose glow map is moonglow). Effects 6 and
     /// 23 have their own (AddAlphaEffect, OpaqueAlphaEffect).
     inline bool FirstSetEffect(uint32_t effect)
     {

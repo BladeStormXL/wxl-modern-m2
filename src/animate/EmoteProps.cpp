@@ -60,7 +60,7 @@ namespace wxl_modern_m2::animate::props
         /// CGUnit_C::IsInCombat(), thiscall, its answer in al (0x0071AFB0).
         using InCombatFn = bool(__fastcall*)(void* unit, void* edx);
 
-        /// SpellVisualKitModelAttachRec +0x0C m_attachmentID (wowdev DB/SpellVisualKitModelAttach: id, kit, effect
+        /// SpellVisualKitModelAttachRec +0x0C m_attachmentID (SpellVisualKitModelAttach.dbc: id, kit, effect
         /// name, attachment; -1 the model's base position).
         constexpr size_t kAttachAttachment = 0x0C;
 
@@ -89,7 +89,7 @@ namespace wxl_modern_m2::animate::props
         /// zeroed but its id (no visual, no aura, no missile, no attribute: PlaySpellVisualKit reads only those).
         constexpr size_t kSpellRecSize = 0x2A8;
         // CEffect (CGObject_C::ClearSpellEffect 0x00743B4E-0x00743B63): +0x18 its spell id, +0x108 the next effect;
-        // +0x00 its model, +0x20 its SpellVisualEffectNameRec (wow_x64 Effect_C.h; CEffect::InitFromUnit 0x006F7C40).
+        // +0x00 its model, +0x20 its SpellVisualEffectNameRec (CEffect::InitFromUnit 0x006F7C40).
         constexpr size_t kEffectSpellId = 0x18, kEffectNext = 0x108, kEffectModel = 0x00, kEffectName = 0x20;
 
         // The client's texture calls, as character/items/BeltBuckles.cpp makes a model's.
@@ -159,7 +159,7 @@ namespace wxl_modern_m2::animate::props
         bool g_tablesTried = false;
         std::unordered_map<uint32_t, EmoteRow> g_emotes;
         /// Retail's SpellVisualEffectName.TextureFileDataID by name id, when set: the texture retail gives the model's
-        /// object skin (type 2), which the client's SpellVisualEffectNameRec has no field for (the farmhands' scythe
+        /// object skin (type 2), which the client's SpellVisualEffectNameRec has no field for (the herbalism scythe
         /// axe_1h_herbalism_b_01, name 43731 -> 4533624, drawn the shared model's solid white without it).
         std::unordered_map<uint32_t, uint32_t> g_nameTextures;
 
@@ -275,10 +275,10 @@ namespace wxl_modern_m2::animate::props
         /// CGUnit_C::ApplyAttachmentAnimOverride 0x0071E400 walks the unit's effect list (+0xA8; CEffect +0x48 flags, +0x1C
         /// its kit, +0x108 the next) for the first such effect (0x0071E420-0x0071E444), from PlayBaseAnimation 0x007385C0
         /// and OnKeyBoneAnimEnd 0x00737BD0. A role table's kit carries the animation of the spell it comes from (wxl-db2
-        /// RetailSpellAnimations: an AnimKit's first segment, past 505 its fallback; on ForgeBorn, whose Patch-DB held
-        /// their SpellVisualAnim rows, 16419's high chair 104 sat the drunks down, 84023's 1272 -> 188 LootHold knelt the
-        /// scrubbers, 46964's 38 Jump made the fisher fall): a copy of the row, its start and loop animations -1, the
-        /// emote's own animation left to play.
+        /// RetailSpellAnimations: an AnimKit's first segment, past 505 its fallback; where the client's tables held
+        /// their SpellVisualAnim rows, 16419's high chair 104 sat a drinking unit down, 84023's 1272 -> 188 LootHold
+        /// knelt a scrubbing one, 46964's 38 Jump made a fishing one fall): a copy of the row, its start and loop
+        /// animations -1, the emote's own animation left to play.
         const void* BareKit(uint32_t id)
         {
             const void* row = KitRow(id);
@@ -298,7 +298,7 @@ namespace wxl_modern_m2::animate::props
 
         /// A kit's retail loop animation: its first SpellVisualKitEffect of type 6 (animation; wxl-db2's
         /// SpellVisualBuilder kAnim) names a SpellVisualAnim, whose LoopAnimID (int16, -1 none) is the id retail loops
-        /// while the kit lives. Read once a kit through wxl.db2 (the Patch-DB rows); -1 when a row is missing or the kit
+        /// while the kit lives. Read once a kit through wxl.db2 (the data's rows); -1 when a row is missing or the kit
         /// animates by an AnimKit alone.
         int32_t RetailKitLoop(uint32_t kit)
         {
@@ -322,7 +322,7 @@ namespace wxl_modern_m2::animate::props
                         loop = static_cast<int16_t>(a.loopAnimId & 0xFFFF);
                     else if (First((uint64_t(7) << 60) | e.effect))
                         wxl::Log::Info("emote props: kit {}: its animation effect {} names SpellVisualAnim {}, which the client's "
-                                       "Patch-DB lacks: no animation",
+                                       "data lacks: no animation",
                                        kit, e.id, e.effect);
                     break;
                 }
@@ -599,8 +599,9 @@ namespace wxl_modern_m2::animate::props
         bool Pose(void* unit, uint64_t guid, uint32_t emote, uint32_t kit, bool oneShot, Held& held)
         {
             void* model = Model(unit);
-            // A role kit leaves a hand the unit's own item fills to that item (EmotePropsFreeHands): the server gives
-            // most extras their tool (creature_equip_template), which the work animations hold (136 EmoteWorkNoSheathe).
+            // A role kit leaves a hand the unit's own item fills to that item (EmotePropsFreeHands): the server often
+            // gives a working unit its tool (creature_equip_template), which the work animations hold (136
+            // EmoteWorkNoSheathe).
             if (g_freeHands.load(std::memory_order_relaxed) && Resolve(emote).source == Source::Role)
             {
                 uint32_t item = 0;

@@ -18,7 +18,7 @@
 //  - no 3.3.5 row: the retail one (the imported items);
 //  - a 3.3.5 row that draws nothing (its two model names, two model textures and eight body textures empty) and that no
 //    item of Item.dbc names: the retail one too (RetailItemsIconOnlyRows). From a script over the deployed
-//    patch-data tables and patch-db's itemdisplayinfo.db2 (18 697 rows): of the 57 997 rows before those added, 7 594
+//    3.3.5 tables and the deployed retail itemdisplayinfo.db2 (18 697 rows): of the 57 997 rows before those added, 7 594
 //    draw nothing, none of them at an id the deployed retail table has, and 5 321 of them are named by an item of Item.dbc
 //    (rings, trinkets...): a later export that adds such an id leaves those alone. The 6 797 added rows all draw
 //    nothing, no item of Item.dbc names them, and 1 067 of them are at an id the deployed retail table has;
@@ -26,7 +26,7 @@
 // RetailItemsPreferRetail (off by default): a 3.3.5 row that draws gives way to the retail row of its id when that row
 // draws too (a model, or a body texture: ItemDisplayInfoMaterialRes), except the ids of RetailItemsPreferRetailKeep.
 // The display ids of both tables name the same item almost always: from a script over the client's deployed
-// ItemDisplayInfo.dbc and the complete 12.1.7 tables (5.tools/retail-port/prefer_retail_keep.py), of the 31 597
+// ItemDisplayInfo.dbc and the complete 12.1.7 tables, of the 31 597
 // rows that draw and have a retail row of their id, 87 name other files (73 retail rows of nothing, 11 of geosets
 // alone, 3 other textures: 302, 3153, 53807): the keep list. A retail row that draws nothing (an icon, geosets alone)
 // never takes a row that draws: the icon and the drawing stay the client's. Who asks: the same callers as above (a

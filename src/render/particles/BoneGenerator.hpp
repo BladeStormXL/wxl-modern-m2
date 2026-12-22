@@ -2,7 +2,7 @@
 // The bone generator's arithmetic (native/BoneParticleEmitter.cpp): where a particle of a bone emitter (a newer
 // record's emitter kind 4) is born, device-free and client-free.
 //
-// What retail is known to do (wowdev M2.md, "M2ParticleOld" and "Particle Flags"): kind 4 is the Bone emitter, and
+// What retail is known to do (wowdev.wiki M2, "M2ParticleOld" and "Particle Flags"): kind 4 is the Bone emitter, and
 // the record's flag 0x1000000 picks its generator, CBoneGeneratorBone when set, CBoneGeneratorJoint when clear. How
 // either picks its point is not documented. The approximation kept here: the bones are those of the model the
 // emitter's model is attached to (the spell effects that carry such emitters, the "_bone_state" models, are attached
